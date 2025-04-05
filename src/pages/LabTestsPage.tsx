@@ -26,7 +26,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { PlusCircle, Pencil, Trash2, Flask } from 'lucide-react';
+import { PlusCircle, Pencil, Trash2, TestTube } from 'lucide-react';
 
 type LabTest = {
   id: string;

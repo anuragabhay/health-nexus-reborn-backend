@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -96,6 +95,7 @@ type BillingItemFormData = {
   unit_price: number;
   discount: number;
   item_type: string;
+  total_price?: number;
 };
 
 const BillingPage = () => {
