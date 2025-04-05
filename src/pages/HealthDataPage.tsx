@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -25,7 +24,7 @@ import {
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { DatePicker } from '@/components/ui/date-picker';
+import { DatePickerWrapper } from '@/components/ui/date-picker-wrapper';
 import { 
   Tabs, 
   TabsContent, 
@@ -82,6 +81,7 @@ type HealthData = {
 type HealthFormData = {
   id?: string;
   user_id: string | null;
+  patient_id: string | null;
   blood_pressure_systolic: string | number;
   blood_pressure_diastolic: string | number;
   heart_rate: string | number;
@@ -103,6 +103,7 @@ const HealthDataPage = () => {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [formData, setFormData] = useState<HealthFormData>({
     user_id: null,
+    patient_id: null,
     blood_pressure_systolic: '',
     blood_pressure_diastolic: '',
     heart_rate: '',
@@ -120,11 +121,9 @@ const HealthDataPage = () => {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [chartData, setChartData] = useState<any[]>([]);
 
-  // Fetch health data
   const { isLoading, refetch } = useQuery({
     queryKey: ['health-data'],
     queryFn: async () => {
-      // Fetch health data
       const { data: healthData, error: healthError } = await supabase
         .from('health_data')
         .select('*')
@@ -132,7 +131,6 @@ const HealthDataPage = () => {
       
       if (healthError) throw healthError;
 
-      // Fetch patients to get names
       const { data: patientsData, error: patientsError } = await supabase
         .from('patients')
         .select('id, first_name, last_name');
@@ -141,9 +139,8 @@ const HealthDataPage = () => {
       
       setPatients(patientsData || []);
       
-      // Add patient names to health data
       const healthDataWithNames = healthData?.map(record => {
-        const patient = patientsData?.find(p => p.id === record.user_id);
+        const patient = patientsData?.find(p => p.id === record.patient_id || p.id === record.user_id);
         return {
           ...record,
           patient_name: patient ? `${patient.first_name} ${patient.last_name}` : 'Unknown'
@@ -152,7 +149,6 @@ const HealthDataPage = () => {
       
       setHealthData(healthDataWithNames);
       
-      // Prepare chart data
       if (healthDataWithNames.length > 0) {
         const chartData = healthDataWithNames.map(record => ({
           name: new Date(record.created_at).toLocaleDateString('en-IN'),
@@ -173,6 +169,7 @@ const HealthDataPage = () => {
   const resetForm = () => {
     setFormData({
       user_id: null,
+      patient_id: null,
       blood_pressure_systolic: '',
       blood_pressure_diastolic: '',
       heart_rate: '',
@@ -193,7 +190,6 @@ const HealthDataPage = () => {
     setFormData(prev => {
       const updatedData = { ...prev, [name]: value };
       
-      // Calculate BMI if both height and weight are available
       if ((name === 'height' || name === 'weight') && 
           updatedData.height && 
           updatedData.weight && 
@@ -209,7 +205,12 @@ const HealthDataPage = () => {
   };
 
   const handleSelectChange = (name: string, value: string) => {
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData(prev => {
+      if (name === 'user_id') {
+        return { ...prev, [name]: value, patient_id: value };
+      }
+      return { ...prev, [name]: value };
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -225,9 +226,9 @@ const HealthDataPage = () => {
         return;
       }
       
-      // Process form data
       const dataToSubmit = {
         user_id: formData.user_id,
+        patient_id: formData.patient_id,
         blood_pressure_systolic: formData.blood_pressure_systolic ? Number(formData.blood_pressure_systolic) : null,
         blood_pressure_diastolic: formData.blood_pressure_diastolic ? Number(formData.blood_pressure_diastolic) : null,
         heart_rate: formData.heart_rate ? Number(formData.heart_rate) : null,
@@ -283,6 +284,7 @@ const HealthDataPage = () => {
     setFormData({
       id: record.id,
       user_id: record.user_id,
+      patient_id: record.patient_id || record.user_id,
       blood_pressure_systolic: record.blood_pressure_systolic || '',
       blood_pressure_diastolic: record.blood_pressure_diastolic || '',
       heart_rate: record.heart_rate || '',
@@ -337,7 +339,6 @@ const HealthDataPage = () => {
       return;
     }
     
-    // Create CSV content
     const headers = [
       'Patient', 
       'Date', 
@@ -375,7 +376,6 @@ const HealthDataPage = () => {
         ].join(',');
       }).join('\n');
     
-    // Create and trigger download
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -449,7 +449,7 @@ const HealthDataPage = () => {
                   
                   <div className="space-y-2">
                     <Label htmlFor="date">Date of Recording</Label>
-                    <DatePicker
+                    <DatePickerWrapper
                       date={formData.date}
                       setDate={(date) => 
                         setFormData(prev => ({ ...prev, date }))
