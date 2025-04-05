@@ -23,7 +23,7 @@ import {
   Layers, 
   Bed, 
   Building2, 
-  Flask, 
+  TestTube, 
   PlusCircle, 
   ShieldAlert, 
   Clipboard, 
@@ -149,7 +149,7 @@ export function Layout({ children }: { children: ReactNode }) {
                     <SidebarMenuItem>
                       <SidebarMenuButton asChild>
                         <a href="/lab-tests" className="flex items-center">
-                          <Flask size={18} />
+                          <TestTube size={18} />
                           <span>Laboratory</span>
                         </a>
                       </SidebarMenuButton>
