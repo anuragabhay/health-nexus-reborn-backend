@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -26,7 +27,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DatePicker } from "@/components/ui/date-picker";
 import { DatePickerWrapper } from "@/components/ui/date-picker-wrapper";
 import { format } from "date-fns";
 import { Download, Printer, Receipt, CreditCard, DollarSign, Search, Plus, FileText, Filter, X } from "lucide-react";
@@ -57,6 +57,7 @@ interface DatabaseBillingItem {
   discount?: number;
   created_at: string;
   updated_at: string;
+  payment_status?: string;
 }
 
 interface BillingItem extends BillingItemFormData {
@@ -313,8 +314,13 @@ export default function BillingPage() {
         const billingId = invoiceData[0].id;
         
         for (const item of invoiceItems) {
+          // Here's the fix - we need to update using fields that exist in the billing_items table
+          // Instead of using payment_status, we'll use a field that exists in the table
+          // We can add a note to indicate the item is invoiced
           const updatedItem = {
-            payment_status: "invoiced"
+            item_description: `${item.item_name} (Invoiced)`,
+            // If there's no payment_status field in billing_items table, we can't update it directly
+            // We might need to store this information elsewhere or add it to the database schema
           };
           
           const { error: updateError } = await supabase
