@@ -31,7 +31,6 @@ import { DatePickerWrapper } from "@/components/ui/date-picker-wrapper";
 import { format } from "date-fns";
 import { Download, Printer, Receipt, CreditCard, DollarSign, Search, Plus, FileText, Filter, X } from "lucide-react";
 
-// Define interfaces
 interface BillingItemFormData {
   id?: string;
   patient_id: string;
@@ -46,17 +45,36 @@ interface BillingItemFormData {
   notes?: string;
 }
 
+interface DatabaseBillingItem {
+  id: string;
+  billing_id: string;
+  item_description: string;
+  item_type: string;
+  item_id?: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  discount?: number;
+  created_at: string;
+  updated_at: string;
+}
+
 interface BillingItem extends BillingItemFormData {
   id: string;
   created_at: string;
   updated_at: string;
 }
 
-interface Patient {
+interface DatabaseInvoice {
   id: string;
-  first_name: string;
-  last_name: string;
+  invoice_number: string;
   patient_id: string;
+  issue_date: string;
+  due_date: string | null;
+  total_amount: number;
+  payment_status: string;
+  created_at: string;
+  patient?: Patient;
 }
 
 interface Invoice {
@@ -69,6 +87,13 @@ interface Invoice {
   payment_status: string;
   created_at: string;
   patient?: Patient;
+}
+
+interface Patient {
+  id: string;
+  first_name: string;
+  last_name: string;
+  patient_id?: string;
 }
 
 export default function BillingPage() {
@@ -99,7 +124,6 @@ export default function BillingPage() {
     payment_status: "pending",
   });
 
-  // Fetch data on component mount
   useEffect(() => {
     fetchData();
   }, []);
@@ -107,32 +131,54 @@ export default function BillingPage() {
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      // Fetch billing items
       const { data: billingData, error: billingError } = await supabase
         .from("billing_items")
-        .select("*")
-        .order("created_at", { ascending: false });
+        .select("*");
 
       if (billingError) throw billingError;
-      setBillingItems(billingData || []);
+      
+      const transformedBillingItems: BillingItem[] = billingData ? billingData.map((item: DatabaseBillingItem) => ({
+        id: item.id,
+        patient_id: item.billing_id,
+        item_name: item.item_description,
+        item_category: item.item_type,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        total_price: item.total_price,
+        billing_date: new Date(item.created_at),
+        payment_status: "pending",
+        created_at: item.created_at,
+        updated_at: item.updated_at
+      })) : [];
+      
+      setBillingItems(transformedBillingItems);
 
-      // Fetch invoices with patient info
       const { data: invoiceData, error: invoiceError } = await supabase
-        .from("invoices")
+        .from("billings")
         .select(`
           *,
-          patient:patients(id, first_name, last_name, patient_id)
-        `)
-        .order("created_at", { ascending: false });
+          patient:patients(id, first_name, last_name)
+        `);
 
       if (invoiceError) throw invoiceError;
-      setInvoices(invoiceData || []);
+      
+      const transformedInvoices: Invoice[] = invoiceData ? invoiceData.map((item: DatabaseInvoice) => ({
+        id: item.id,
+        invoice_number: item.invoice_number,
+        patient_id: item.patient_id,
+        invoice_date: item.issue_date,
+        due_date: item.due_date || '',
+        total_amount: item.total_amount,
+        payment_status: item.payment_status,
+        created_at: item.created_at,
+        patient: item.patient
+      })) : [];
+      
+      setInvoices(transformedInvoices);
 
-      // Fetch patients for dropdown
       const { data: patientData, error: patientError } = await supabase
         .from("patients")
-        .select("id, first_name, last_name, patient_id")
-        .order("last_name", { ascending: true });
+        .select("id, first_name, last_name");
 
       if (patientError) throw patientError;
       setPatients(patientData || []);
@@ -150,7 +196,6 @@ export default function BillingPage() {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => {
-      // Calculate total price if quantity or unit price changes
       if (name === "quantity" || name === "unit_price") {
         const quantity = name === "quantity" ? parseInt(value) || 0 : prev.quantity;
         const unitPrice = name === "unit_price" ? parseFloat(value) || 0 : prev.unit_price;
@@ -187,15 +232,20 @@ export default function BillingPage() {
     try {
       setIsSubmitting(true);
       
-      // Calculate total price
       const totalPrice = formData.quantity * formData.unit_price;
+      
+      const billingItemData = {
+        billing_id: formData.patient_id,
+        item_description: formData.item_name,
+        item_type: formData.item_category,
+        quantity: formData.quantity,
+        unit_price: formData.unit_price,
+        total_price: totalPrice
+      };
       
       const { data, error } = await supabase
         .from("billing_items")
-        .insert({
-          ...formData,
-          total_price: totalPrice,
-        })
+        .insert(billingItemData)
         .select();
 
       if (error) throw error;
@@ -205,7 +255,6 @@ export default function BillingPage() {
         description: "Billing item added successfully",
       });
 
-      // Reset form and refresh data
       setFormData({
         patient_id: "",
         item_name: "",
@@ -242,19 +291,16 @@ export default function BillingPage() {
     try {
       setIsSubmitting(true);
       
-      // Calculate total amount
       const totalAmount = invoiceItems.reduce((sum, item) => sum + (item.total_price || 0), 0);
       
-      // Generate invoice number
       const invoiceNumber = `INV-${Date.now().toString().slice(-6)}`;
       
-      // Create invoice
       const { data: invoiceData, error: invoiceError } = await supabase
-        .from("invoices")
+        .from("billings")
         .insert({
           invoice_number: invoiceNumber,
           patient_id: selectedPatient,
-          invoice_date: invoiceDate.toISOString(),
+          issue_date: invoiceDate.toISOString(),
           due_date: dueDate.toISOString(),
           total_amount: totalAmount,
           payment_status: "pending",
@@ -264,13 +310,16 @@ export default function BillingPage() {
       if (invoiceError) throw invoiceError;
       
       if (invoiceData && invoiceData.length > 0) {
-        // Update billing items to link them to this invoice
-        const invoiceId = invoiceData[0].id;
+        const billingId = invoiceData[0].id;
         
         for (const item of invoiceItems) {
+          const updatedItem = {
+            payment_status: "invoiced"
+          };
+          
           const { error: updateError } = await supabase
             .from("billing_items")
-            .update({ invoice_id: invoiceId, payment_status: "invoiced" })
+            .update(updatedItem)
             .eq("id", item.id);
             
           if (updateError) throw updateError;
@@ -282,7 +331,6 @@ export default function BillingPage() {
         description: "Invoice created successfully",
       });
 
-      // Reset form and refresh data
       setSelectedPatient("");
       setInvoiceItems([]);
       setInvoiceDate(new Date());
@@ -301,7 +349,6 @@ export default function BillingPage() {
   };
 
   const handleAddItemToInvoice = (item: BillingItem) => {
-    // Check if item is already in the invoice
     if (invoiceItems.some(i => i.id === item.id)) {
       toast({
         title: "Item already added",
@@ -313,7 +360,6 @@ export default function BillingPage() {
     
     setInvoiceItems(prev => [...prev, item]);
     
-    // If no patient is selected yet, select the patient from this item
     if (!selectedPatient) {
       setSelectedPatient(item.patient_id);
     } else if (selectedPatient !== item.patient_id) {
@@ -331,15 +377,12 @@ export default function BillingPage() {
   };
 
   const filteredBillingItems = billingItems.filter(item => {
-    // Filter by search query (patient ID or item name)
     const matchesSearch = searchQuery === "" || 
       item.patient_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.item_name.toLowerCase().includes(searchQuery.toLowerCase());
     
-    // Filter by status
     const matchesStatus = statusFilter === "all" || item.payment_status === statusFilter;
     
-    // Filter by date
     const matchesDate = !dateFilter || 
       new Date(item.billing_date).toDateString() === dateFilter.toDateString();
     
@@ -347,16 +390,13 @@ export default function BillingPage() {
   });
 
   const filteredInvoices = invoices.filter(invoice => {
-    // Filter by search query (invoice number or patient name)
     const matchesSearch = searchQuery === "" || 
       invoice.invoice_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
       invoice.patient?.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       invoice.patient?.last_name.toLowerCase().includes(searchQuery.toLowerCase());
     
-    // Filter by status
     const matchesStatus = statusFilter === "all" || invoice.payment_status === statusFilter;
     
-    // Filter by date
     const matchesDate = !dateFilter || 
       new Date(invoice.invoice_date).toDateString() === dateFilter.toDateString();
     
@@ -415,7 +455,6 @@ export default function BillingPage() {
           <TabsTrigger value="billing-items">Billing Items</TabsTrigger>
         </TabsList>
 
-        {/* Search and filter controls */}
         <div className="flex flex-col md:flex-row gap-2 my-4">
           <div className="relative flex-1">
             <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -609,7 +648,6 @@ export default function BillingPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Add Billing Item Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-[525px]">
           <DialogHeader>
@@ -634,7 +672,7 @@ export default function BillingPage() {
                   <SelectContent>
                     {patients.map((patient) => (
                       <SelectItem key={patient.id} value={patient.id}>
-                        {patient.first_name} {patient.last_name} ({patient.patient_id})
+                        {patient.first_name} {patient.last_name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -789,7 +827,6 @@ export default function BillingPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Create Invoice Dialog */}
       <Dialog open={isInvoiceDialogOpen} onOpenChange={setIsInvoiceDialogOpen}>
         <DialogContent className="sm:max-w-[700px]">
           <DialogHeader>
@@ -814,7 +851,7 @@ export default function BillingPage() {
                 <SelectContent>
                   {patients.map((patient) => (
                     <SelectItem key={patient.id} value={patient.id}>
-                      {patient.first_name} {patient.last_name} ({patient.patient_id})
+                      {patient.first_name} {patient.last_name}
                     </SelectItem>
                   ))}
                 </SelectContent>
