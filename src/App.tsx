@@ -14,6 +14,17 @@ import Dashboard from "./pages/Dashboard";
 import PatientsPage from "./pages/PatientsPage";
 import AppointmentsPage from "./pages/AppointmentsPage";
 import HealthDataPage from "./pages/HealthDataPage";
+import RadiologyPage from "./pages/RadiologyPage";
+import BillingPage from "./pages/BillingPage";
+import EmergencyPage from "./pages/EmergencyPage";
+import InpatientsPage from "./pages/InpatientsPage";
+import OutpatientsPage from "./pages/OutpatientsPage";
+import InventoryPage from "./pages/InventoryPage";
+import StaffPage from "./pages/StaffPage";
+import ReportsPage from "./pages/ReportsPage";
+import AdminUsersPage from "./pages/AdminUsersPage";
+import WardsPage from "./pages/WardsPage";
+import LabTestsPage from "./pages/LabTestsPage";
 
 const queryClient = new QueryClient();
 
@@ -25,7 +36,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<Layout><Index /></Layout>} />
+            <Route path="/" element={<Layout><Dashboard /></Layout>} />
             <Route path="/auth" element={<AuthRoute />}>
               <Route index element={<AuthPage />} />
             </Route>
@@ -35,6 +46,20 @@ const App = () => (
               <Route path="/patients" element={<Layout><PatientsPage /></Layout>} />
               <Route path="/appointments" element={<Layout><AppointmentsPage /></Layout>} />
               <Route path="/health-data" element={<Layout><HealthDataPage /></Layout>} />
+              <Route path="/radiology" element={<Layout><RadiologyPage /></Layout>} />
+              <Route path="/lab-tests" element={<Layout><LabTestsPage /></Layout>} />
+              <Route path="/wards" element={<Layout><WardsPage /></Layout>} />
+              <Route path="/inpatients" element={<Layout><InpatientsPage /></Layout>} />
+              <Route path="/outpatients" element={<Layout><OutpatientsPage /></Layout>} />
+              <Route path="/emergency" element={<Layout><EmergencyPage /></Layout>} />
+              <Route path="/billing" element={<Layout><BillingPage /></Layout>} />
+              <Route path="/inventory" element={<Layout><InventoryPage /></Layout>} />
+              <Route path="/staff" element={<Layout><StaffPage /></Layout>} />
+              <Route path="/reports" element={<Layout><ReportsPage /></Layout>} />
+              
+              <Route path="/admin/users" element={<AdminRoute />}>
+                <Route index element={<Layout><AdminUsersPage /></Layout>} />
+              </Route>
             </Route>
             
             <Route path="*" element={<Layout><NotFound /></Layout>} />

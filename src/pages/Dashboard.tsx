@@ -1,209 +1,266 @@
 
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DashboardCard } from '@/components/DashboardCard';
 import { 
   Users, 
-  CalendarDays, 
+  Calendar, 
+  Activity, 
   Bed, 
-  Pill, 
-  Stethoscope,
-  Activity
+  AlertTriangle,
+  CreditCard
 } from 'lucide-react';
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
-
-interface DashboardCounts {
-  patients: number;
-  appointments: number;
-  beds: number;
-  medications: number;
-  lab_tests: number;
-  radiology_exams: number;
-}
-
-interface HealthDataItem {
-  id: string;
-  user_id: string;
-  blood_pressure_systolic: number | null;
-  blood_pressure_diastolic: number | null;
-  heart_rate: number | null;
-  blood_sugar: number | null;
-  created_at: string;
-}
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { 
+  LineChart, 
+  Line, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  Legend, 
+  ResponsiveContainer,
+  BarChart,
+  Bar
+} from 'recharts';
 
 const Dashboard = () => {
   const { user } = useAuth();
-  const [counts, setCounts] = useState<DashboardCounts>({
+  const [stats, setStats] = useState({
     patients: 0,
     appointments: 0,
     beds: 0,
-    medications: 0,
-    lab_tests: 0,
-    radiology_exams: 0
+    emergency: 0,
+    revenue: 0,
   });
-  const [loading, setLoading] = useState(true);
-  const [healthData, setHealthData] = useState<any[]>([]);
 
-  useEffect(() => {
-    const fetchCounts = async () => {
-      try {
-        setLoading(true);
-        
-        // Fetch counts from all tables
-        const [
-          patientsCount,
-          appointmentsCount,
-          bedsCount,
-          medicationsCount,
-          labTestsCount,
-          radiologyExamsCount
-        ] = await Promise.all([
-          supabase.from('patients').select('id', { count: 'exact', head: true }),
-          supabase.from('appointments').select('id', { count: 'exact', head: true }),
-          supabase.from('beds').select('id', { count: 'exact', head: true }),
-          supabase.from('medications').select('id', { count: 'exact', head: true }),
-          supabase.from('lab_tests').select('id', { count: 'exact', head: true }),
-          supabase.from('radiology_exams').select('id', { count: 'exact', head: true })
-        ]);
+  const fetchPatients = async () => {
+    const { count } = await supabase
+      .from('patients')
+      .select('*', { count: 'exact', head: true });
+    return count || 0;
+  };
 
-        let healthDataResult = { data: null };
-        if (user) {
-          healthDataResult = await supabase
-            .from('health_data')
-            .select('*')
-            .eq('user_id', user.id);
-        }
-        
-        setCounts({
-          patients: patientsCount.count || 0,
-          appointments: appointmentsCount.count || 0,
-          beds: bedsCount.count || 0,
-          medications: medicationsCount.count || 0,
-          lab_tests: labTestsCount.count || 0,
-          radiology_exams: radiologyExamsCount.count || 0
-        });
-        
-        if (healthDataResult.data) {
-          // Transform data for the chart
-          const chartData = (healthDataResult.data as HealthDataItem[]).map(record => ({
-            name: new Date(record.created_at).toLocaleDateString(),
-            systolic: record.blood_pressure_systolic,
-            diastolic: record.blood_pressure_diastolic,
-            heart_rate: record.heart_rate,
-            blood_sugar: record.blood_sugar
-          }));
-          
-          setHealthData(chartData);
-        }
-      } catch (error) {
-        console.error('Error fetching dashboard data:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const fetchAppointments = async () => {
+    const { count } = await supabase
+      .from('appointments')
+      .select('*', { count: 'exact', head: true });
+    return count || 0;
+  };
+
+  const fetchEmergencyCases = async () => {
+    const { count } = await supabase
+      .from('emergency_cases')
+      .select('*', { count: 'exact', head: true });
+    return count || 0;
+  };
+
+  const fetchBedsStatus = async () => {
+    const { data } = await supabase
+      .from('beds')
+      .select('status');
     
-    fetchCounts();
-  }, [user]);
+    if (data) {
+      return {
+        total: data.length,
+        occupied: data.filter(bed => bed.status === 'occupied').length
+      };
+    }
+    
+    return { total: 0, occupied: 0 };
+  };
 
-  if (loading) {
-    return <div className="flex justify-center items-center h-64">Loading dashboard data...</div>;
-  }
+  const fetchRevenue = async () => {
+    const { data } = await supabase
+      .from('billings')
+      .select('total_amount');
+    
+    if (data) {
+      return data.reduce((sum, item) => sum + (item.total_amount || 0), 0);
+    }
+    
+    return 0;
+  };
+
+  // Recent patients admission data
+  const patientAdmissionData = [
+    { name: 'Jan', value: 65 },
+    { name: 'Feb', value: 78 },
+    { name: 'Mar', value: 90 },
+    { name: 'Apr', value: 81 },
+    { name: 'May', value: 95 },
+    { name: 'Jun', value: 110 },
+    { name: 'Jul', value: 129 },
+  ];
+
+  // Department distribution data
+  const departmentData = [
+    { name: 'Cardiology', value: 35 },
+    { name: 'Orthopedics', value: 28 },
+    { name: 'Neurology', value: 22 },
+    { name: 'Pediatrics', value: 18 },
+    { name: 'Oncology', value: 15 },
+    { name: 'Emergency', value: 12 },
+  ];
+
+  // Fetch all stats
+  const { isLoading: isLoadingStats } = useQuery({
+    queryKey: ['dashboard-stats'],
+    queryFn: async () => {
+      const patients = await fetchPatients();
+      const appointments = await fetchAppointments();
+      const emergency = await fetchEmergencyCases();
+      const bedsStatus = await fetchBedsStatus();
+      const revenue = await fetchRevenue();
+      
+      setStats({
+        patients,
+        appointments,
+        beds: bedsStatus.occupied,
+        emergency,
+        revenue,
+      });
+      
+      return true;
+    }
+  });
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Dashboard</h1>
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+        <p className="text-muted-foreground">
+          Overview of your hospital's key metrics and activities.
+        </p>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Patients</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{counts.patients}</div>
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <DashboardCard
+          title="Total Patients"
+          value={stats.patients}
+          icon={<Users className="h-4 w-4" />}
+          description="Active patient records"
+          trend={{ value: 12, isPositive: true }}
+        />
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Scheduled Appointments</CardTitle>
-            <CalendarDays className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{counts.appointments}</div>
-          </CardContent>
-        </Card>
+        <DashboardCard
+          title="Appointments"
+          value={stats.appointments}
+          icon={<Calendar className="h-4 w-4" />}
+          description="Scheduled this month"
+          trend={{ value: 8, isPositive: true }}
+        />
         
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Available Beds</CardTitle>
-            <Bed className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{counts.beds}</div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Medications</CardTitle>
-            <Pill className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{counts.medications}</div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Lab Tests</CardTitle>
-            <Stethoscope className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{counts.lab_tests}</div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Radiology Exams</CardTitle>
-            <Activity className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{counts.radiology_exams}</div>
-          </CardContent>
-        </Card>
+        <DashboardCard
+          title="Bed Occupancy"
+          value={`${stats.beds} beds`}
+          icon={<Bed className="h-4 w-4" />}
+          description="Currently occupied"
+          trend={{ value: 5, isPositive: false }}
+        />
+
+        <DashboardCard
+          title="Emergency Cases"
+          value={stats.emergency}
+          icon={<AlertTriangle className="h-4 w-4" />}
+          description="Active emergency cases"
+          trend={{ value: 2, isPositive: false }}
+        />
+
+        <DashboardCard
+          title="Revenue"
+          value={`$${stats.revenue.toLocaleString()}`}
+          icon={<CreditCard className="h-4 w-4" />}
+          description="Total billed amount"
+          trend={{ value: 15, isPositive: true }}
+        />
+
+        <DashboardCard
+          title="Health Data"
+          value="View Reports"
+          icon={<Activity className="h-4 w-4" />}
+          description="Patient health metrics"
+        />
       </div>
       
-      <Card className="col-span-3">
-        <CardHeader>
-          <CardTitle>Health Metrics Over Time</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="h-80">
-            {healthData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={healthData}>
+      <Tabs defaultValue="admissions" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="admissions">Patient Admissions</TabsTrigger>
+          <TabsTrigger value="departments">Department Load</TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="admissions" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Patient Admissions</CardTitle>
+              <CardDescription>
+                Monthly patient admission trends over the last 6 months
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pl-2">
+              <ResponsiveContainer width="100%" height={350}>
+                <LineChart
+                  data={patientAdmissionData}
+                  margin={{
+                    top: 5,
+                    right: 10,
+                    left: 10,
+                    bottom: 5,
+                  }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="name" />
                   <YAxis />
                   <Tooltip />
-                  <Bar dataKey="systolic" name="Systolic BP" fill="#0077B6" />
-                  <Bar dataKey="diastolic" name="Diastolic BP" fill="#00B4D8" />
-                  <Bar dataKey="heart_rate" name="Heart Rate" fill="#90E0EF" />
-                  <Bar dataKey="blood_sugar" name="Blood Sugar" fill="#CAF0F8" />
+                  <Legend />
+                  <Line
+                    type="monotone"
+                    dataKey="value"
+                    stroke="#2563eb"
+                    strokeWidth={2}
+                    activeDot={{ r: 8 }}
+                    name="Admissions"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </TabsContent>
+        
+        <TabsContent value="departments" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Department Distribution</CardTitle>
+              <CardDescription>
+                Current patient distribution across departments
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pl-2">
+              <ResponsiveContainer width="100%" height={350}>
+                <BarChart
+                  data={departmentData}
+                  margin={{
+                    top: 5,
+                    right: 10,
+                    left: 10,
+                    bottom: 5,
+                  }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="name" />
+                  <YAxis />
+                  <Tooltip />
+                  <Legend />
+                  <Bar dataKey="value" fill="#3b82f6" name="Patients" />
                 </BarChart>
               </ResponsiveContainer>
-            ) : (
-              <div className="flex justify-center items-center h-full text-muted-foreground">
-                No health data available. Add health records to see your metrics here.
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };

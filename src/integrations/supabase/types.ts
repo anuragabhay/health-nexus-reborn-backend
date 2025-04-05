@@ -145,6 +145,168 @@ export type Database = {
           },
         ]
       }
+      billing_items: {
+        Row: {
+          billing_id: string
+          created_at: string
+          discount: number | null
+          id: string
+          item_description: string
+          item_id: string | null
+          item_type: string
+          quantity: number
+          total_price: number
+          unit_price: number
+          updated_at: string
+        }
+        Insert: {
+          billing_id: string
+          created_at?: string
+          discount?: number | null
+          id?: string
+          item_description: string
+          item_id?: string | null
+          item_type: string
+          quantity?: number
+          total_price: number
+          unit_price: number
+          updated_at?: string
+        }
+        Update: {
+          billing_id?: string
+          created_at?: string
+          discount?: number | null
+          id?: string
+          item_description?: string
+          item_id?: string | null
+          item_type?: string
+          quantity?: number
+          total_price?: number
+          unit_price?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_items_billing_id_fkey"
+            columns: ["billing_id"]
+            isOneToOne: false
+            referencedRelation: "billings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      billings: {
+        Row: {
+          created_at: string
+          due_date: string | null
+          id: string
+          invoice_number: string
+          issue_date: string
+          notes: string | null
+          paid_amount: number | null
+          patient_id: string
+          payment_date: string | null
+          payment_method: string | null
+          payment_status: string
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          invoice_number: string
+          issue_date?: string
+          notes?: string | null
+          paid_amount?: number | null
+          patient_id: string
+          payment_date?: string | null
+          payment_method?: string | null
+          payment_status?: string
+          total_amount?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          invoice_number?: string
+          issue_date?: string
+          notes?: string | null
+          paid_amount?: number | null
+          patient_id?: string
+          payment_date?: string | null
+          payment_method?: string | null
+          payment_status?: string
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billings_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      emergency_cases: {
+        Row: {
+          ambulance_assigned: boolean | null
+          ambulance_number: string | null
+          arrival_time: string | null
+          attending_doctor: string | null
+          case_number: string | null
+          created_at: string
+          description: string | null
+          emergency_type: string
+          id: string
+          patient_id: string | null
+          severity: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          ambulance_assigned?: boolean | null
+          ambulance_number?: string | null
+          arrival_time?: string | null
+          attending_doctor?: string | null
+          case_number?: string | null
+          created_at?: string
+          description?: string | null
+          emergency_type: string
+          id?: string
+          patient_id?: string | null
+          severity: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          ambulance_assigned?: boolean | null
+          ambulance_number?: string | null
+          arrival_time?: string | null
+          attending_doctor?: string | null
+          case_number?: string | null
+          created_at?: string
+          description?: string | null
+          emergency_type?: string
+          id?: string
+          patient_id?: string | null
+          severity?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "emergency_cases_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       health_data: {
         Row: {
           blood_pressure_diastolic: number | null
@@ -196,6 +358,130 @@ export type Database = {
           updated_at?: string
           user_id?: string
           weight?: number | null
+        }
+        Relationships: []
+      }
+      inpatients: {
+        Row: {
+          actual_discharge_date: string | null
+          admission_date: string
+          attending_doctor: string
+          bed_id: string | null
+          created_at: string
+          diagnosis: string | null
+          expected_discharge_date: string | null
+          id: string
+          notes: string | null
+          patient_id: string
+          status: string
+          treatment_plan: string | null
+          updated_at: string
+          ward_id: string | null
+        }
+        Insert: {
+          actual_discharge_date?: string | null
+          admission_date?: string
+          attending_doctor: string
+          bed_id?: string | null
+          created_at?: string
+          diagnosis?: string | null
+          expected_discharge_date?: string | null
+          id?: string
+          notes?: string | null
+          patient_id: string
+          status?: string
+          treatment_plan?: string | null
+          updated_at?: string
+          ward_id?: string | null
+        }
+        Update: {
+          actual_discharge_date?: string | null
+          admission_date?: string
+          attending_doctor?: string
+          bed_id?: string | null
+          created_at?: string
+          diagnosis?: string | null
+          expected_discharge_date?: string | null
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          status?: string
+          treatment_plan?: string | null
+          updated_at?: string
+          ward_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inpatients_bed_id_fkey"
+            columns: ["bed_id"]
+            isOneToOne: false
+            referencedRelation: "beds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inpatients_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inpatients_ward_id_fkey"
+            columns: ["ward_id"]
+            isOneToOne: false
+            referencedRelation: "wards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_items: {
+        Row: {
+          category: string
+          created_at: string
+          expiry_date: string | null
+          id: string
+          item_name: string
+          location: string | null
+          notes: string | null
+          quantity: number
+          reorder_level: number | null
+          status: string
+          supplier: string | null
+          unit: string
+          unit_cost: number | null
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          item_name: string
+          location?: string | null
+          notes?: string | null
+          quantity?: number
+          reorder_level?: number | null
+          status?: string
+          supplier?: string | null
+          unit: string
+          unit_cost?: number | null
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          item_name?: string
+          location?: string | null
+          notes?: string | null
+          quantity?: number
+          reorder_level?: number | null
+          status?: string
+          supplier?: string | null
+          unit?: string
+          unit_cost?: number | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -255,6 +541,62 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      outpatients: {
+        Row: {
+          chief_complaint: string | null
+          created_at: string
+          department: string
+          diagnosis: string | null
+          doctor: string
+          followup_date: string | null
+          id: string
+          notes: string | null
+          patient_id: string
+          status: string
+          treatment: string | null
+          updated_at: string
+          visit_date: string
+        }
+        Insert: {
+          chief_complaint?: string | null
+          created_at?: string
+          department: string
+          diagnosis?: string | null
+          doctor: string
+          followup_date?: string | null
+          id?: string
+          notes?: string | null
+          patient_id: string
+          status?: string
+          treatment?: string | null
+          updated_at?: string
+          visit_date?: string
+        }
+        Update: {
+          chief_complaint?: string | null
+          created_at?: string
+          department?: string
+          diagnosis?: string | null
+          doctor?: string
+          followup_date?: string | null
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          status?: string
+          treatment?: string | null
+          updated_at?: string
+          visit_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outpatients_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       patients: {
         Row: {
@@ -319,6 +661,48 @@ export type Database = {
           name?: string
           price?: number | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      staff: {
+        Row: {
+          created_at: string
+          department: string
+          designation: string
+          email: string
+          id: string
+          joining_date: string
+          name: string
+          phone: string | null
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          department: string
+          designation: string
+          email: string
+          id?: string
+          joining_date: string
+          name: string
+          phone?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          department?: string
+          designation?: string
+          email?: string
+          id?: string
+          joining_date?: string
+          name?: string
+          phone?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }

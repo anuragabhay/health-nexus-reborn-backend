@@ -1,17 +1,40 @@
 
 import { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { 
+  SidebarProvider,
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
+  SidebarFooter,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarGroupContent
+} from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import { Menu } from "lucide-react";
+import { 
+  Users, 
+  Calendar, 
+  Activity, 
+  Layers, 
+  Bed, 
+  Building2, 
+  Flask, 
+  PlusCircle, 
+  ShieldAlert, 
+  Clipboard, 
+  UserPlus, 
+  FileText, 
+  Package, 
+  CreditCard, 
+  User, 
+  LogOut,
+  Settings
+} from "lucide-react";
 
 export function Layout({ children }: { children: ReactNode }) {
   const { user, signOut } = useAuth();
@@ -23,88 +46,212 @@ export function Layout({ children }: { children: ReactNode }) {
   };
   
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="bg-white border-b border-gray-200 shadow-sm">
-        <div className="container mx-auto px-4 py-3 flex justify-between items-center">
-          <Link to="/" className="text-2xl font-bold text-blue-600">Health Nexus</Link>
-          
-          <div className="md:hidden">
-            <Sheet>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  <Menu />
-                </Button>
-              </SheetTrigger>
-              <SheetContent>
-                <SheetHeader>
-                  <SheetTitle>Health Nexus</SheetTitle>
-                  <SheetDescription>Hospital Management System</SheetDescription>
-                </SheetHeader>
-                <div className="flex flex-col gap-4 mt-6">
-                  {user ? (
-                    <>
-                      <Link to="/" className="py-2 px-4 rounded hover:bg-gray-100">Dashboard</Link>
-                      <Link to="/patients" className="py-2 px-4 rounded hover:bg-gray-100">Patients</Link>
-                      <Link to="/appointments" className="py-2 px-4 rounded hover:bg-gray-100">Appointments</Link>
-                      <Link to="/health-data" className="py-2 px-4 rounded hover:bg-gray-100">Health Data</Link>
-                      <Link to="/beds" className="py-2 px-4 rounded hover:bg-gray-100">Beds</Link>
-                      <Link to="/wards" className="py-2 px-4 rounded hover:bg-gray-100">Wards</Link>
-                      <Link to="/medications" className="py-2 px-4 rounded hover:bg-gray-100">Medications</Link>
-                      <Link to="/lab-tests" className="py-2 px-4 rounded hover:bg-gray-100">Lab Tests</Link>
-                      <Link to="/radiology" className="py-2 px-4 rounded hover:bg-gray-100">Radiology</Link>
-                      {user.user_metadata?.role === 'admin' && (
-                        <Link to="/admin/users" className="py-2 px-4 rounded hover:bg-gray-100">User Management</Link>
-                      )}
-                      <Button variant="destructive" onClick={handleLogout}>Sign Out</Button>
-                    </>
-                  ) : (
-                    <Link to="/auth" className="py-2 px-4 rounded hover:bg-gray-100">Sign In</Link>
-                  )}
+    <SidebarProvider defaultOpen={true}>
+      <div className="flex min-h-screen w-full">
+        {user && (
+          <Sidebar>
+            <SidebarHeader>
+              <div className="flex items-center gap-2 px-4 py-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600">
+                  <span className="text-lg font-semibold text-white">HN</span>
                 </div>
-              </SheetContent>
-            </Sheet>
-          </div>
-          
-          <div className="hidden md:flex items-center space-x-6">
-            {user ? (
-              <>
-                <Link to="/" className="text-gray-600 hover:text-blue-600">Dashboard</Link>
-                <Link to="/patients" className="text-gray-600 hover:text-blue-600">Patients</Link>
-                <Link to="/appointments" className="text-gray-600 hover:text-blue-600">Appointments</Link>
-                <Link to="/health-data" className="text-gray-600 hover:text-blue-600">Health Data</Link>
-                <div className="relative group">
-                  <button className="text-gray-600 hover:text-blue-600">More</button>
-                  <div className="absolute left-0 mt-2 w-48 bg-white rounded-md shadow-lg hidden group-hover:block z-10">
-                    <div className="py-1">
-                      <Link to="/beds" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Beds</Link>
-                      <Link to="/wards" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Wards</Link>
-                      <Link to="/medications" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Medications</Link>
-                      <Link to="/lab-tests" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Lab Tests</Link>
-                      <Link to="/radiology" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Radiology</Link>
-                      {user.user_metadata?.role === 'admin' && (
-                        <Link to="/admin/users" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">User Management</Link>
-                      )}
-                    </div>
+                <div className="flex flex-col">
+                  <span className="text-lg font-bold text-sidebar-foreground">Health Nexus</span>
+                  <span className="text-xs text-sidebar-foreground/60">HMS Platform</span>
+                </div>
+              </div>
+            </SidebarHeader>
+            
+            <SidebarContent>
+              <SidebarGroup>
+                <SidebarGroupLabel>Main</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/" className="flex items-center">
+                          <Layers size={18} />
+                          <span>Dashboard</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/patients" className="flex items-center">
+                          <Users size={18} />
+                          <span>Patients</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/appointments" className="flex items-center">
+                          <Calendar size={18} />
+                          <span>Appointments</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/health-data" className="flex items-center">
+                          <Activity size={18} />
+                          <span>Health Data</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+              
+              <SidebarGroup>
+                <SidebarGroupLabel>Departments</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/inpatients" className="flex items-center">
+                          <Bed size={18} />
+                          <span>Inpatients (IPD)</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/outpatients" className="flex items-center">
+                          <UserPlus size={18} />
+                          <span>Outpatients (OPD)</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/emergency" className="flex items-center">
+                          <ShieldAlert size={18} />
+                          <span>Emergency</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/radiology" className="flex items-center">
+                          <PlusCircle size={18} />
+                          <span>Radiology</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/lab-tests" className="flex items-center">
+                          <Flask size={18} />
+                          <span>Laboratory</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/wards" className="flex items-center">
+                          <Building2 size={18} />
+                          <span>Wards</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+              
+              <SidebarGroup>
+                <SidebarGroupLabel>Administration</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/billing" className="flex items-center">
+                          <CreditCard size={18} />
+                          <span>Billing</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/inventory" className="flex items-center">
+                          <Package size={18} />
+                          <span>Inventory</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/staff" className="flex items-center">
+                          <User size={18} />
+                          <span>Staff</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    <SidebarMenuItem>
+                      <SidebarMenuButton asChild>
+                        <a href="/reports" className="flex items-center">
+                          <FileText size={18} />
+                          <span>Reports</span>
+                        </a>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    
+                    {user?.user_metadata?.role === 'admin' && (
+                      <SidebarMenuItem>
+                        <SidebarMenuButton asChild>
+                          <a href="/admin/users" className="flex items-center">
+                            <Settings size={18} />
+                            <span>Administration</span>
+                          </a>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    )}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            </SidebarContent>
+            
+            <SidebarFooter>
+              <div className="flex flex-col gap-2 p-4">
+                <div className="flex items-center gap-2">
+                  <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center">
+                    <User size={16} className="text-gray-600" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-sm font-medium">{user?.email}</span>
+                    <span className="text-xs text-gray-500">{user?.user_metadata?.role || 'User'}</span>
                   </div>
                 </div>
-                <Button variant="outline" onClick={handleLogout}>Sign Out</Button>
-              </>
-            ) : (
-              <Link to="/auth" className="text-blue-600 hover:text-blue-800">Sign In</Link>
-            )}
-          </div>
+                <Button variant="outline" size="sm" onClick={handleLogout} className="w-full">
+                  <LogOut size={16} className="mr-2" />
+                  Sign Out
+                </Button>
+              </div>
+            </SidebarFooter>
+          </Sidebar>
+        )}
+        
+        <div className="flex-1 flex flex-col">
+          <main className={user ? "flex-grow p-6" : "flex-grow container mx-auto px-4 py-6"}>
+            {children}
+          </main>
+          
+          <footer className="bg-gray-50 border-t border-gray-200 py-4 px-6">
+            <p className="text-center text-gray-500 text-sm">© 2024 Health Nexus. All rights reserved.</p>
+          </footer>
         </div>
-      </header>
-      
-      <main className="flex-grow container mx-auto px-4 py-6">
-        {children}
-      </main>
-      
-      <footer className="bg-gray-50 border-t border-gray-200 py-6">
-        <div className="container mx-auto px-4">
-          <p className="text-center text-gray-500 text-sm">© 2024 Health Nexus. All rights reserved.</p>
-        </div>
-      </footer>
-    </div>
+      </div>
+    </SidebarProvider>
   );
 }
