@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -314,13 +313,8 @@ export default function BillingPage() {
         const billingId = invoiceData[0].id;
         
         for (const item of invoiceItems) {
-          // Here's the fix - we need to update using fields that exist in the billing_items table
-          // Instead of using payment_status, we'll use a field that exists in the table
-          // We can add a note to indicate the item is invoiced
           const updatedItem = {
             item_description: `${item.item_name} (Invoiced)`,
-            // If there's no payment_status field in billing_items table, we can't update it directly
-            // We might need to store this information elsewhere or add it to the database schema
           };
           
           const { error: updateError } = await supabase
@@ -484,7 +478,7 @@ export default function BillingPage() {
             </SelectContent>
           </Select>
           <div className="w-[180px]">
-            <DatePicker
+            <DatePickerWrapper
               date={dateFilter}
               setDate={setDateFilter}
               placeholder="Filter by date"
