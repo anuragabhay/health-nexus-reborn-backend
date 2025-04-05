@@ -2,14 +2,14 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Session, User } from '@supabase/supabase-js';
-import { toast } from '@/components/ui/use-toast';
+import { toast } from '@/hooks/use-toast';
 
 type AuthContextType = {
   session: Session | null;
   user: User | null;
   signUp: (email: string, password: string, name: string, role?: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
-  signOut: () => Promise<void>;
+  signOut: () => Promise<void>; // Changed from logout to signOut
   loading: boolean;
 };
 

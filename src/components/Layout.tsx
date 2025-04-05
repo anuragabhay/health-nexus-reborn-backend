@@ -5,7 +5,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { Laptop, Sun, Moon } from "lucide-icons";
 import {
   BarChart3,
   BedDouble,
@@ -49,7 +48,7 @@ interface LayoutProps {
 }
 
 export function Layout({ children }: LayoutProps) {
-  const { logout } = useAuth();
+  const { signOut } = useAuth();
   const location = useLocation();
 
   return (
@@ -181,7 +180,7 @@ export function Layout({ children }: LayoutProps) {
             </div>
             <ThemeToggle />
           </div>
-          <Button variant="outline" size="sm" className="mt-2" onClick={logout}>
+          <Button variant="outline" size="sm" className="mt-2" onClick={signOut}>
             <LogOut className="mr-2 h-4 w-4" />
             Sign Out
           </Button>

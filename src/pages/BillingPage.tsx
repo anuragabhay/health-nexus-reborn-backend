@@ -1,17 +1,21 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import { toast } from '@/components/ui/use-toast';
+import React, { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
   TableBody,
+  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
-  TableRow
-} from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
+  TableRow,
+} from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -19,1177 +23,889 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger
-} from '@/components/ui/dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { 
-  PlusCircle, 
-  Pencil, 
-  Trash2, 
-  CalendarIcon, 
-  CreditCard, 
-  Receipt, 
-  Download, 
-  DollarSign,
-  ShoppingCart,
-  Plus,
-  Minus
-} from 'lucide-react';
-import { format } from 'date-fns';
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DatePicker } from "@/components/ui/date-picker";
+import { DatePickerWrapper } from "@/components/ui/date-picker-wrapper";
+import { format } from "date-fns";
+import { Download, Printer, Receipt, CreditCard, DollarSign, Search, Plus, FileText, Filter, X } from "lucide-react";
 
-type Billing = {
-  id: string;
+// Define interfaces
+interface BillingItemFormData {
+  id?: string;
   patient_id: string;
-  invoice_number: string;
-  issue_date: string;
-  due_date: string | null;
-  total_amount: number;
-  paid_amount: number | null;
-  payment_status: string;
-  payment_method: string | null;
-  payment_date: string | null;
-  notes: string | null;
-  created_at: string;
-  updated_at: string;
-  patient?: {
-    id: string;
-    first_name: string;
-    last_name: string;
-  };
-  billing_items?: BillingItem[];
-};
-
-type BillingItem = {
-  id: string;
-  billing_id: string;
-  item_description: string;
+  item_name: string;
+  item_category: string;
   quantity: number;
   unit_price: number;
-  discount: number | null;
-  total_price: number;
-  item_type: string;
-  item_id: string | null;
+  total_price?: number;
+  billing_date: Date;
+  payment_status: string;
+  payment_method?: string;
+  notes?: string;
+}
+
+interface BillingItem extends BillingItemFormData {
+  id: string;
   created_at: string;
   updated_at: string;
-};
+}
 
-type Patient = {
+interface Patient {
   id: string;
   first_name: string;
   last_name: string;
-};
+  patient_id: string;
+}
 
-type BillingItemFormData = {
+interface Invoice {
   id: string;
-  item_description: string;
-  quantity: number;
-  unit_price: number;
-  discount: number;
-  item_type: string;
-  total_price?: number;
-};
+  invoice_number: string;
+  patient_id: string;
+  invoice_date: string;
+  due_date: string;
+  total_amount: number;
+  payment_status: string;
+  created_at: string;
+  patient?: Patient;
+}
 
-const BillingPage = () => {
-  const { user } = useAuth();
-  const [billings, setBillings] = useState<Billing[]>([]);
+export default function BillingPage() {
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("invoices");
+  const [isLoading, setIsLoading] = useState(true);
+  const [billingItems, setBillingItems] = useState<BillingItem[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
-  const [formData, setFormData] = useState({
-    id: '',
-    patient_id: '',
-    invoice_number: `INV-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`,
-    issue_date: new Date().toISOString(),
-    due_date: '',
-    payment_status: 'pending',
-    payment_method: '',
-    payment_date: '',
-    notes: ''
-  });
-  const [billingItems, setBillingItems] = useState<BillingItemFormData[]>([
-    {
-      id: '',
-      item_description: '',
-      quantity: 1,
-      unit_price: 0,
-      discount: 0,
-      item_type: 'service'
-    }
-  ]);
-  const [isEditing, setIsEditing] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [selectedBillingId, setSelectedBillingId] = useState<string | null>(null);
-  const [viewDialogOpen, setViewDialogOpen] = useState(false);
-  const [selectedBilling, setSelectedBilling] = useState<Billing | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined);
+  const [selectedPatient, setSelectedPatient] = useState<string>("");
+  const [invoiceItems, setInvoiceItems] = useState<BillingItem[]>([]);
+  const [invoiceDate, setInvoiceDate] = useState<Date>(new Date());
+  const [dueDate, setDueDate] = useState<Date>(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)); // 7 days from now
   
-  // Fetch billings with patient information
-  const { isLoading, refetch } = useQuery({
-    queryKey: ['billings'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('billings')
+  const [formData, setFormData] = useState<BillingItemFormData>({
+    patient_id: "",
+    item_name: "",
+    item_category: "consultation",
+    quantity: 1,
+    unit_price: 0,
+    billing_date: new Date(),
+    payment_status: "pending",
+  });
+
+  // Fetch data on component mount
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setIsLoading(true);
+    try {
+      // Fetch billing items
+      const { data: billingData, error: billingError } = await supabase
+        .from("billing_items")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (billingError) throw billingError;
+      setBillingItems(billingData || []);
+
+      // Fetch invoices with patient info
+      const { data: invoiceData, error: invoiceError } = await supabase
+        .from("invoices")
         .select(`
           *,
-          patient:patient_id (
-            id,
-            first_name,
-            last_name
-          )
+          patient:patients(id, first_name, last_name, patient_id)
         `)
-        .order('issue_date', { ascending: false });
-      
-      if (error) throw error;
-      setBillings(data || []);
-      return data;
-    }
-  });
+        .order("created_at", { ascending: false });
 
-  // Fetch patients for dropdown
-  useQuery({
-    queryKey: ['patients-list'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('patients')
-        .select('id, first_name, last_name')
-        .order('last_name');
-      
-      if (error) throw error;
-      setPatients(data || []);
-      return data;
-    }
-  });
+      if (invoiceError) throw invoiceError;
+      setInvoices(invoiceData || []);
 
-  // Fetch billing items for a specific billing
-  const fetchBillingItems = async (billingId: string) => {
-    const { data, error } = await supabase
-      .from('billing_items')
-      .select('*')
-      .eq('billing_id', billingId)
-      .order('created_at');
-    
-    if (error) throw error;
-    return data || [];
+      // Fetch patients for dropdown
+      const { data: patientData, error: patientError } = await supabase
+        .from("patients")
+        .select("id, first_name, last_name, patient_id")
+        .order("last_name", { ascending: true });
+
+      if (patientError) throw patientError;
+      setPatients(patientData || []);
+    } catch (error: any) {
+      toast({
+        title: "Error fetching data",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const resetForm = () => {
-    setFormData({
-      id: '',
-      patient_id: '',
-      invoice_number: `INV-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`,
-      issue_date: new Date().toISOString(),
-      due_date: '',
-      payment_status: 'pending',
-      payment_method: '',
-      payment_date: '',
-      notes: ''
-    });
-    setBillingItems([
-      {
-        id: '',
-        item_description: '',
-        quantity: 1,
-        unit_price: 0,
-        discount: 0,
-        item_type: 'service'
-      }
-    ]);
-    setIsEditing(false);
-  };
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => {
+      // Calculate total price if quantity or unit price changes
+      if (name === "quantity" || name === "unit_price") {
+        const quantity = name === "quantity" ? parseInt(value) || 0 : prev.quantity;
+        const unitPrice = name === "unit_price" ? parseFloat(value) || 0 : prev.unit_price;
+        return {
+          ...prev,
+          [name]: name === "quantity" ? parseInt(value) || 0 : parseFloat(value) || 0,
+          total_price: quantity * unitPrice,
+        };
+      }
+      return { ...prev, [name]: value };
+    });
   };
 
   const handleSelectChange = (name: string, value: string) => {
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleDateChange = (name: string, date: Date | undefined) => {
-    if (date) {
-      setFormData(prev => ({ ...prev, [name]: date.toISOString() }));
-    }
-  };
-
-  const handleBillingItemChange = (index: number, field: string, value: any) => {
-    const updatedItems = [...billingItems];
-    updatedItems[index] = { ...updatedItems[index], [field]: value };
-    
-    // Auto-calculate total price
-    if (field === 'quantity' || field === 'unit_price' || field === 'discount') {
-      const quantity = field === 'quantity' ? value : updatedItems[index].quantity;
-      const unitPrice = field === 'unit_price' ? value : updatedItems[index].unit_price;
-      const discount = field === 'discount' ? value : updatedItems[index].discount;
-      
-      updatedItems[index].total_price = (quantity * unitPrice) - discount;
-    }
-    
-    setBillingItems(updatedItems);
-  };
-
-  const addBillingItem = () => {
-    setBillingItems([
-      ...billingItems,
-      {
-        id: '',
-        item_description: '',
-        quantity: 1,
-        unit_price: 0,
-        discount: 0,
-        item_type: 'service'
-      }
-    ]);
-  };
-
-  const removeBillingItem = (index: number) => {
-    if (billingItems.length === 1) {
-      toast({
-        title: "Error",
-        description: "At least one billing item is required",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    const updatedItems = [...billingItems];
-    updatedItems.splice(index, 1);
-    setBillingItems(updatedItems);
-  };
-
-  const calculateTotalAmount = () => {
-    return billingItems.reduce((total, item) => {
-      const itemTotal = (item.quantity * item.unit_price) - item.discount;
-      return total + itemTotal;
-    }, 0);
+  const handleDateChange = (date: Date | undefined) => {
+    setFormData((prev) => ({ ...prev, billing_date: date || new Date() }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    try {
-      const totalAmount = calculateTotalAmount();
-      
-      const billingData = {
-        patient_id: formData.patient_id,
-        invoice_number: formData.invoice_number,
-        issue_date: formData.issue_date,
-        due_date: formData.due_date || null,
-        total_amount: totalAmount,
-        paid_amount: 0,
-        payment_status: formData.payment_status,
-        payment_method: formData.payment_method || null,
-        payment_date: formData.payment_date || null,
-        notes: formData.notes || null
-      };
-      
-      let billingId = '';
-      
-      if (isEditing) {
-        // Update existing billing
-        const { error } = await supabase
-          .from('billings')
-          .update(billingData)
-          .eq('id', formData.id);
-        
-        if (error) throw error;
-        billingId = formData.id;
-        
-        // Delete existing billing items to replace with new ones
-        const { error: deleteError } = await supabase
-          .from('billing_items')
-          .delete()
-          .eq('billing_id', billingId);
-        
-        if (deleteError) throw deleteError;
-        
-        toast({
-          title: "Success",
-          description: "Invoice updated successfully",
-        });
-      } else {
-        // Create new billing
-        const { data, error } = await supabase
-          .from('billings')
-          .insert(billingData)
-          .select();
-        
-        if (error) throw error;
-        if (data && data[0]) {
-          billingId = data[0].id;
-        }
-        
-        toast({
-          title: "Success",
-          description: "Invoice created successfully",
-        });
-      }
-      
-      // Insert billing items
-      const billingItemsData = billingItems.map(item => ({
-        billing_id: billingId,
-        item_description: item.item_description,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        discount: item.discount || 0,
-        total_price: (item.quantity * item.unit_price) - (item.discount || 0),
-        item_type: item.item_type
-      }));
-      
-      const { error: itemsError } = await supabase
-        .from('billing_items')
-        .insert(billingItemsData);
-      
-      if (itemsError) throw itemsError;
-      
-      // Refetch data and reset form
-      resetForm();
-      refetch();
-      setDialogOpen(false);
-    } catch (error: any) {
+    if (!formData.patient_id || !formData.item_name) {
       toast({
-        title: "Error",
-        description: error.message,
+        title: "Validation Error",
+        description: "Please fill in all required fields",
         variant: "destructive",
       });
+      return;
     }
-  };
 
-  const handleEdit = async (billing: Billing) => {
     try {
-      const billingItems = await fetchBillingItems(billing.id);
+      setIsSubmitting(true);
       
-      setFormData({
-        id: billing.id,
-        patient_id: billing.patient_id,
-        invoice_number: billing.invoice_number,
-        issue_date: billing.issue_date,
-        due_date: billing.due_date || '',
-        payment_status: billing.payment_status,
-        payment_method: billing.payment_method || '',
-        payment_date: billing.payment_date || '',
-        notes: billing.notes || ''
-      });
+      // Calculate total price
+      const totalPrice = formData.quantity * formData.unit_price;
       
-      setBillingItems(
-        billingItems.map(item => ({
-          id: item.id,
-          item_description: item.item_description,
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-          discount: item.discount || 0,
-          item_type: item.item_type
-        }))
-      );
-      
-      setIsEditing(true);
-      setDialogOpen(true);
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!deleteId) return;
-    
-    try {
-      // Delete billing items first (cascade is not enabled)
-      const { error: itemsError } = await supabase
-        .from('billing_items')
-        .delete()
-        .eq('billing_id', deleteId);
-      
-      if (itemsError) throw itemsError;
-      
-      // Delete the billing record
-      const { error } = await supabase
-        .from('billings')
-        .delete()
-        .eq('id', deleteId);
-      
-      if (error) throw error;
-      
-      toast({
-        title: "Success",
-        description: "Invoice deleted successfully",
-      });
-      
-      refetch();
-      setDeleteId(null);
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleViewBilling = async (billing: Billing) => {
-    try {
-      const billingItems = await fetchBillingItems(billing.id);
-      
-      setSelectedBilling({
-        ...billing,
-        billing_items: billingItems
-      });
-      
-      setViewDialogOpen(true);
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleRecordPayment = async (billingId: string, paidAmount: number, paymentMethod: string) => {
-    try {
-      const { error } = await supabase
-        .from('billings')
-        .update({
-          paid_amount: paidAmount,
-          payment_status: 'paid',
-          payment_method: paymentMethod,
-          payment_date: new Date().toISOString()
+      const { data, error } = await supabase
+        .from("billing_items")
+        .insert({
+          ...formData,
+          total_price: totalPrice,
         })
-        .eq('id', billingId);
-      
+        .select();
+
       if (error) throw error;
-      
+
       toast({
         title: "Success",
-        description: "Payment recorded successfully",
+        description: "Billing item added successfully",
+      });
+
+      // Reset form and refresh data
+      setFormData({
+        patient_id: "",
+        item_name: "",
+        item_category: "consultation",
+        quantity: 1,
+        unit_price: 0,
+        billing_date: new Date(),
+        payment_status: "pending",
       });
       
-      refetch();
-      setSelectedBillingId(null);
+      setIsDialogOpen(false);
+      fetchData();
     } catch (error: any) {
       toast({
         title: "Error",
         description: error.message,
         variant: "destructive",
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const getStatusBadge = (status: string) => {
+  const handleCreateInvoice = async () => {
+    if (!selectedPatient || invoiceItems.length === 0) {
+      toast({
+        title: "Validation Error",
+        description: "Please select a patient and add items to the invoice",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      
+      // Calculate total amount
+      const totalAmount = invoiceItems.reduce((sum, item) => sum + (item.total_price || 0), 0);
+      
+      // Generate invoice number
+      const invoiceNumber = `INV-${Date.now().toString().slice(-6)}`;
+      
+      // Create invoice
+      const { data: invoiceData, error: invoiceError } = await supabase
+        .from("invoices")
+        .insert({
+          invoice_number: invoiceNumber,
+          patient_id: selectedPatient,
+          invoice_date: invoiceDate.toISOString(),
+          due_date: dueDate.toISOString(),
+          total_amount: totalAmount,
+          payment_status: "pending",
+        })
+        .select();
+
+      if (invoiceError) throw invoiceError;
+      
+      if (invoiceData && invoiceData.length > 0) {
+        // Update billing items to link them to this invoice
+        const invoiceId = invoiceData[0].id;
+        
+        for (const item of invoiceItems) {
+          const { error: updateError } = await supabase
+            .from("billing_items")
+            .update({ invoice_id: invoiceId, payment_status: "invoiced" })
+            .eq("id", item.id);
+            
+          if (updateError) throw updateError;
+        }
+      }
+
+      toast({
+        title: "Success",
+        description: "Invoice created successfully",
+      });
+
+      // Reset form and refresh data
+      setSelectedPatient("");
+      setInvoiceItems([]);
+      setInvoiceDate(new Date());
+      setDueDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+      setIsInvoiceDialogOpen(false);
+      fetchData();
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAddItemToInvoice = (item: BillingItem) => {
+    // Check if item is already in the invoice
+    if (invoiceItems.some(i => i.id === item.id)) {
+      toast({
+        title: "Item already added",
+        description: "This item is already in the invoice",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setInvoiceItems(prev => [...prev, item]);
+    
+    // If no patient is selected yet, select the patient from this item
+    if (!selectedPatient) {
+      setSelectedPatient(item.patient_id);
+    } else if (selectedPatient !== item.patient_id) {
+      toast({
+        title: "Different patient",
+        description: "This item belongs to a different patient",
+        variant: "destructive",
+      });
+      return;
+    }
+  };
+
+  const handleRemoveItemFromInvoice = (itemId: string) => {
+    setInvoiceItems(prev => prev.filter(item => item.id !== itemId));
+  };
+
+  const filteredBillingItems = billingItems.filter(item => {
+    // Filter by search query (patient ID or item name)
+    const matchesSearch = searchQuery === "" || 
+      item.patient_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.item_name.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    // Filter by status
+    const matchesStatus = statusFilter === "all" || item.payment_status === statusFilter;
+    
+    // Filter by date
+    const matchesDate = !dateFilter || 
+      new Date(item.billing_date).toDateString() === dateFilter.toDateString();
+    
+    return matchesSearch && matchesStatus && matchesDate;
+  });
+
+  const filteredInvoices = invoices.filter(invoice => {
+    // Filter by search query (invoice number or patient name)
+    const matchesSearch = searchQuery === "" || 
+      invoice.invoice_number.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      invoice.patient?.first_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      invoice.patient?.last_name.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    // Filter by status
+    const matchesStatus = statusFilter === "all" || invoice.payment_status === statusFilter;
+    
+    // Filter by date
+    const matchesDate = !dateFilter || 
+      new Date(invoice.invoice_date).toDateString() === dateFilter.toDateString();
+    
+    return matchesSearch && matchesStatus && matchesDate;
+  });
+
+  const resetFilters = () => {
+    setSearchQuery("");
+    setStatusFilter("all");
+    setDateFilter(undefined);
+  };
+
+  const getStatusColor = (status: string) => {
     switch (status) {
-      case 'pending':
-        return <Badge variant="outline" className="border-orange-500 text-orange-500">Pending</Badge>;
-      case 'paid':
-        return <Badge className="bg-green-500">Paid</Badge>;
-      case 'overdue':
-        return <Badge variant="destructive">Overdue</Badge>;
-      case 'cancelled':
-        return <Badge variant="outline" className="border-red-500 text-red-500">Cancelled</Badge>;
+      case "paid":
+        return "text-green-600 bg-green-100 dark:bg-green-900/20 dark:text-green-400";
+      case "pending":
+        return "text-yellow-600 bg-yellow-100 dark:bg-yellow-900/20 dark:text-yellow-400";
+      case "overdue":
+        return "text-red-600 bg-red-100 dark:bg-red-900/20 dark:text-red-400";
+      case "invoiced":
+        return "text-blue-600 bg-blue-100 dark:bg-blue-900/20 dark:text-blue-400";
       default:
-        return <Badge variant="secondary">{status}</Badge>;
+        return "text-gray-600 bg-gray-100 dark:bg-gray-800 dark:text-gray-400";
     }
   };
 
-  // Dashboard metrics
-  const totalBillings = billings.length;
-  const pendingAmount = billings
-    .filter(b => b.payment_status === 'pending')
-    .reduce((sum, b) => sum + b.total_amount, 0);
-  const paidAmount = billings
-    .filter(b => b.payment_status === 'paid')
-    .reduce((sum, b) => sum + (b.paid_amount || 0), 0);
+  const calculateTotalAmount = () => {
+    return invoiceItems.reduce((sum, item) => sum + (item.total_price || 0), 0).toFixed(2);
+  };
 
   return (
     <div className="space-y-6">
-      <Tabs defaultValue="invoices" className="space-y-6">
-        <div className="flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Billing & Invoices</h1>
-            <p className="text-muted-foreground">
-              Manage patient billing and payments.
-            </p>
+      <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Billing & Invoices</h1>
+          <p className="text-muted-foreground">
+            Manage patient billing, create invoices, and track payments
+          </p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Button onClick={() => setIsDialogOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" />
+            Add Billing Item
+          </Button>
+          <Button onClick={() => setIsInvoiceDialogOpen(true)} variant="outline">
+            <FileText className="mr-2 h-4 w-4" />
+            Create Invoice
+          </Button>
+        </div>
+      </div>
+
+      <Tabs defaultValue="invoices" value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="invoices">Invoices</TabsTrigger>
+          <TabsTrigger value="billing-items">Billing Items</TabsTrigger>
+        </TabsList>
+
+        {/* Search and filter controls */}
+        <div className="flex flex-col md:flex-row gap-2 my-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search..."
+              className="pl-8"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
           </div>
-          
-          <div className="flex gap-4 items-center">
-            <TabsList>
-              <TabsTrigger value="invoices">Invoices</TabsTrigger>
-              <TabsTrigger value="payments">Payments</TabsTrigger>
-            </TabsList>
-            
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-              <DialogTrigger asChild>
-                <Button onClick={resetForm}>
-                  <PlusCircle className="mr-2 h-4 w-4" />
-                  New Invoice
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>{isEditing ? 'Edit Invoice' : 'Create New Invoice'}</DialogTitle>
-                  <DialogDescription>
-                    {isEditing 
-                      ? 'Update the details of the invoice below.' 
-                      : 'Fill in the details for the new invoice.'}
-                  </DialogDescription>
-                </DialogHeader>
-                
-                <form onSubmit={handleSubmit} className="space-y-6">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="patient_id">Patient</Label>
-                      <Select 
-                        name="patient_id" 
-                        value={formData.patient_id}
-                        onValueChange={(value) => handleSelectChange('patient_id', value)}
-                        required
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select patient" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {patients.map((patient) => (
-                            <SelectItem key={patient.id} value={patient.id}>
-                              {patient.first_name} {patient.last_name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    
-                    <div className="grid gap-2">
-                      <Label htmlFor="invoice_number">Invoice Number</Label>
-                      <Input
-                        id="invoice_number"
-                        name="invoice_number"
-                        value={formData.invoice_number}
-                        onChange={handleInputChange}
-                        required
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                      <Label>Issue Date</Label>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            className="justify-start text-left font-normal"
-                          >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {formData.issue_date 
-                              ? format(new Date(formData.issue_date), 'PPP')
-                              : <span>Pick a date</span>
-                            }
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                          <Calendar
-                            mode="single"
-                            selected={formData.issue_date ? new Date(formData.issue_date) : undefined}
-                            onSelect={(date) => handleDateChange('issue_date', date)}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                    </div>
-                    
-                    <div className="grid gap-2">
-                      <Label>Due Date</Label>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="outline"
-                            className="justify-start text-left font-normal"
-                          >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {formData.due_date 
-                              ? format(new Date(formData.due_date), 'PPP')
-                              : <span>Pick a date</span>
-                            }
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                          <Calendar
-                            mode="single"
-                            selected={formData.due_date ? new Date(formData.due_date) : undefined}
-                            onSelect={(date) => handleDateChange('due_date', date)}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
-                    </div>
-                  </div>
-                  
-                  <div className="grid gap-2">
-                    <div className="flex justify-between items-center mb-2">
-                      <Label>Items</Label>
-                      <Button type="button" variant="outline" size="sm" onClick={addBillingItem}>
-                        <Plus className="h-4 w-4 mr-1" /> Add Item
-                      </Button>
-                    </div>
-                    
-                    <div className="border rounded-md p-4 space-y-4">
-                      {billingItems.map((item, index) => (
-                        <div key={index} className="grid grid-cols-12 gap-2 items-center">
-                          <div className="col-span-4">
-                            <Label htmlFor={`item_description_${index}`} className="sr-only">Description</Label>
-                            <Input
-                              id={`item_description_${index}`}
-                              placeholder="Item description"
-                              value={item.item_description}
-                              onChange={(e) => handleBillingItemChange(index, 'item_description', e.target.value)}
-                              required
-                            />
-                          </div>
-                          
-                          <div className="col-span-2">
-                            <Label htmlFor={`item_type_${index}`} className="sr-only">Type</Label>
-                            <Select 
-                              value={item.item_type}
-                              onValueChange={(value) => handleBillingItemChange(index, 'item_type', value)}
-                            >
-                              <SelectTrigger>
-                                <SelectValue placeholder="Type" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="service">Service</SelectItem>
-                                <SelectItem value="medication">Medication</SelectItem>
-                                <SelectItem value="lab">Lab Test</SelectItem>
-                                <SelectItem value="radiology">Radiology</SelectItem>
-                                <SelectItem value="consultation">Consultation</SelectItem>
-                                <SelectItem value="other">Other</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          
-                          <div className="col-span-1">
-                            <Label htmlFor={`quantity_${index}`} className="sr-only">Qty</Label>
-                            <Input
-                              id={`quantity_${index}`}
-                              type="number"
-                              min="1"
-                              placeholder="Qty"
-                              value={item.quantity}
-                              onChange={(e) => handleBillingItemChange(index, 'quantity', parseInt(e.target.value))}
-                              required
-                            />
-                          </div>
-                          
-                          <div className="col-span-2">
-                            <Label htmlFor={`unit_price_${index}`} className="sr-only">Unit Price</Label>
-                            <Input
-                              id={`unit_price_${index}`}
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              placeholder="Unit price"
-                              value={item.unit_price}
-                              onChange={(e) => handleBillingItemChange(index, 'unit_price', parseFloat(e.target.value))}
-                              required
-                            />
-                          </div>
-                          
-                          <div className="col-span-2">
-                            <Label htmlFor={`discount_${index}`} className="sr-only">Discount</Label>
-                            <Input
-                              id={`discount_${index}`}
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              placeholder="Discount"
-                              value={item.discount}
-                              onChange={(e) => handleBillingItemChange(index, 'discount', parseFloat(e.target.value))}
-                            />
-                          </div>
-                          
-                          <div className="col-span-1">
-                            <Button 
-                              type="button" 
-                              variant="ghost" 
-                              size="icon" 
-                              onClick={() => removeBillingItem(index)}
-                              disabled={billingItems.length === 1}
-                            >
-                              <Minus className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                      
-                      <div className="flex justify-end pr-12 pt-4 border-t">
-                        <div className="text-right">
-                          <p className="text-sm font-medium">Total Amount: <span className="font-bold">${calculateTotalAmount().toFixed(2)}</span></p>
-                        </div>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Statuses</SelectItem>
+              <SelectItem value="paid">Paid</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="overdue">Overdue</SelectItem>
+              <SelectItem value="invoiced">Invoiced</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="w-[180px]">
+            <DatePicker
+              date={dateFilter}
+              setDate={setDateFilter}
+              placeholder="Filter by date"
+            />
+          </div>
+          {(searchQuery || statusFilter !== "all" || dateFilter) && (
+            <Button variant="ghost" size="icon" onClick={resetFilters}>
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+
+        <TabsContent value="invoices" className="space-y-4">
+          <Card>
+            <CardHeader className="p-4">
+              <CardTitle>Invoices</CardTitle>
+              <CardDescription>
+                View and manage patient invoices
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              {isLoading ? (
+                <div className="p-4 space-y-4">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="flex items-center space-x-4">
+                      <Skeleton className="h-12 w-12 rounded-full" />
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-[250px]" />
+                        <Skeleton className="h-4 w-[200px]" />
                       </div>
                     </div>
-                  </div>
-                  
-                  <div className="grid gap-2">
-                    <Label htmlFor="payment_status">Payment Status</Label>
-                    <Select 
-                      name="payment_status" 
-                      value={formData.payment_status}
-                      onValueChange={(value) => handleSelectChange('payment_status', value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="pending">Pending</SelectItem>
-                        <SelectItem value="paid">Paid</SelectItem>
-                        <SelectItem value="overdue">Overdue</SelectItem>
-                        <SelectItem value="cancelled">Cancelled</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  
-                  {formData.payment_status === 'paid' && (
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="payment_method">Payment Method</Label>
-                        <Select 
-                          name="payment_method" 
-                          value={formData.payment_method}
-                          onValueChange={(value) => handleSelectChange('payment_method', value)}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select method" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="cash">Cash</SelectItem>
-                            <SelectItem value="credit_card">Credit Card</SelectItem>
-                            <SelectItem value="debit_card">Debit Card</SelectItem>
-                            <SelectItem value="insurance">Insurance</SelectItem>
-                            <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-                            <SelectItem value="other">Other</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      
-                      <div className="grid gap-2">
-                        <Label>Payment Date</Label>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button
-                              variant="outline"
-                              className="justify-start text-left font-normal"
-                            >
-                              <CalendarIcon className="mr-2 h-4 w-4" />
-                              {formData.payment_date 
-                                ? format(new Date(formData.payment_date), 'PPP')
-                                : <span>Pick a date</span>
-                              }
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0">
-                            <Calendar
-                              mode="single"
-                              selected={formData.payment_date ? new Date(formData.payment_date) : undefined}
-                              onSelect={(date) => handleDateChange('payment_date', date)}
-                              initialFocus
-                            />
-                          </PopoverContent>
-                        </Popover>
-                      </div>
-                    </div>
-                  )}
-                  
-                  <div className="grid gap-2">
-                    <Label htmlFor="notes">Notes</Label>
-                    <Textarea
-                      id="notes"
-                      name="notes"
-                      value={formData.notes}
-                      onChange={handleInputChange}
-                      rows={2}
-                    />
-                  </div>
-                  
-                  <DialogFooter>
-                    <Button type="submit">{isEditing ? 'Update Invoice' : 'Create Invoice'}</Button>
-                  </DialogFooter>
-                </form>
-              </DialogContent>
-            </Dialog>
-            
-            {/* View Invoice Dialog */}
-            <Dialog open={viewDialogOpen} onOpenChange={setViewDialogOpen}>
-              <DialogContent className="max-w-3xl">
-                <DialogHeader>
-                  <DialogTitle>Invoice Details</DialogTitle>
-                </DialogHeader>
-                
-                {selectedBilling && (
-                  <div className="space-y-6">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <h2 className="text-xl font-bold">Invoice #{selectedBilling.invoice_number}</h2>
-                        <p className="text-muted-foreground">
-                          Patient: {selectedBilling.patient?.first_name} {selectedBilling.patient?.last_name}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-medium">Issue Date: {format(new Date(selectedBilling.issue_date), 'MMM dd, yyyy')}</p>
-                        {selectedBilling.due_date && (
-                          <p className="text-muted-foreground">Due Date: {format(new Date(selectedBilling.due_date), 'MMM dd, yyyy')}</p>
-                        )}
-                        <p className="mt-2">{getStatusBadge(selectedBilling.payment_status)}</p>
-                      </div>
-                    </div>
-                    
-                    <div className="border rounded-md">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Description</TableHead>
-                            <TableHead>Type</TableHead>
-                            <TableHead className="text-right">Quantity</TableHead>
-                            <TableHead className="text-right">Unit Price</TableHead>
-                            <TableHead className="text-right">Discount</TableHead>
-                            <TableHead className="text-right">Total</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {selectedBilling.billing_items && selectedBilling.billing_items.length > 0 ? (
-                            selectedBilling.billing_items.map((item) => (
-                              <TableRow key={item.id}>
-                                <TableCell className="font-medium">{item.item_description}</TableCell>
-                                <TableCell className="capitalize">{item.item_type}</TableCell>
-                                <TableCell className="text-right">{item.quantity}</TableCell>
-                                <TableCell className="text-right">${item.unit_price.toFixed(2)}</TableCell>
-                                <TableCell className="text-right">${(item.discount || 0).toFixed(2)}</TableCell>
-                                <TableCell className="text-right">${item.total_price.toFixed(2)}</TableCell>
-                              </TableRow>
-                            ))
-                          ) : (
-                            <TableRow>
-                              <TableCell colSpan={6} className="text-center py-4">No items found for this invoice.</TableCell>
-                            </TableRow>
-                          )}
-                          
-                          <TableRow>
-                            <TableCell colSpan={4}></TableCell>
-                            <TableCell className="text-right font-bold">Total:</TableCell>
-                            <TableCell className="text-right font-bold">${selectedBilling.total_amount.toFixed(2)}</TableCell>
-                          </TableRow>
-                          {selectedBilling.paid_amount !== null && (
-                            <>
-                              <TableRow>
-                                <TableCell colSpan={4}></TableCell>
-                                <TableCell className="text-right font-medium">Paid Amount:</TableCell>
-                                <TableCell className="text-right">${selectedBilling.paid_amount.toFixed(2)}</TableCell>
-                              </TableRow>
-                              <TableRow>
-                                <TableCell colSpan={4}></TableCell>
-                                <TableCell className="text-right font-medium">Balance:</TableCell>
-                                <TableCell className="text-right">${(selectedBilling.total_amount - selectedBilling.paid_amount).toFixed(2)}</TableCell>
-                              </TableRow>
-                            </>
-                          )}
-                        </TableBody>
-                      </Table>
-                    </div>
-                    
-                    {selectedBilling.notes && (
-                      <div className="border rounded-md p-4">
-                        <h3 className="font-medium mb-2">Notes</h3>
-                        <p className="text-sm text-muted-foreground">{selectedBilling.notes}</p>
-                      </div>
-                    )}
-                    
-                    <div className="flex justify-between">
-                      <Button variant="outline" onClick={() => setViewDialogOpen(false)}>
-                        Close
-                      </Button>
-                      
-                      <div className="flex gap-2">
-                        {selectedBilling.payment_status === 'pending' && (
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button>
-                                <DollarSign className="mr-2 h-4 w-4" />
-                                Record Payment
+                  ))}
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Invoice #</TableHead>
+                      <TableHead>Patient</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Due Date</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredInvoices.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                          No invoices found
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredInvoices.map((invoice) => (
+                        <TableRow key={invoice.id}>
+                          <TableCell className="font-medium">{invoice.invoice_number}</TableCell>
+                          <TableCell>
+                            {invoice.patient ? 
+                              `${invoice.patient.first_name} ${invoice.patient.last_name}` : 
+                              "Unknown Patient"}
+                          </TableCell>
+                          <TableCell>{format(new Date(invoice.invoice_date), "MMM dd, yyyy")}</TableCell>
+                          <TableCell>{format(new Date(invoice.due_date), "MMM dd, yyyy")}</TableCell>
+                          <TableCell>${invoice.total_amount.toFixed(2)}</TableCell>
+                          <TableCell>
+                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(invoice.payment_status)}`}>
+                              {invoice.payment_status.charAt(0).toUpperCase() + invoice.payment_status.slice(1)}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-2">
+                              <Button variant="ghost" size="icon">
+                                <Printer className="h-4 w-4" />
                               </Button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-md">
-                              <DialogHeader>
-                                <DialogTitle>Record Payment</DialogTitle>
-                                <DialogDescription>
-                                  Record a payment for invoice #{selectedBilling.invoice_number}
-                                </DialogDescription>
-                              </DialogHeader>
-                              
-                              <div className="space-y-4">
-                                <div className="grid gap-2">
-                                  <Label htmlFor="paid_amount">Amount</Label>
-                                  <Input
-                                    id="paid_amount"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    placeholder="0.00"
-                                    defaultValue={selectedBilling.total_amount.toFixed(2)}
-                                  />
-                                </div>
-                                
-                                <div className="grid gap-2">
-                                  <Label htmlFor="payment_method">Payment Method</Label>
-                                  <Select defaultValue="cash">
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Select method" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectItem value="cash">Cash</SelectItem>
-                                      <SelectItem value="credit_card">Credit Card</SelectItem>
-                                      <SelectItem value="debit_card">Debit Card</SelectItem>
-                                      <SelectItem value="insurance">Insurance</SelectItem>
-                                      <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-                                      <SelectItem value="other">Other</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                                
-                                <DialogFooter>
-                                  <Button onClick={() => {
-                                    const amountInput = document.getElementById('paid_amount') as HTMLInputElement;
-                                    const methodSelect = document.querySelector('[data-radix-select-value-id]') as HTMLSelectElement;
-                                    
-                                    if (amountInput && methodSelect) {
-                                      const amount = parseFloat(amountInput.value);
-                                      const method = methodSelect.value || 'cash';
-                                      
-                                      handleRecordPayment(selectedBilling.id, amount, method);
-                                      setViewDialogOpen(false);
-                                    }
-                                  }}>
-                                    Confirm Payment
-                                  </Button>
-                                </DialogFooter>
-                              </div>
-                            </DialogContent>
-                          </Dialog>
-                        )}
-                        
-                        <Button variant="secondary">
-                          <Download className="mr-2 h-4 w-4" />
-                          Download PDF
-                        </Button>
+                              <Button variant="ghost" size="icon">
+                                <Download className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="billing-items" className="space-y-4">
+          <Card>
+            <CardHeader className="p-4">
+              <CardTitle>Billing Items</CardTitle>
+              <CardDescription>
+                Individual billable items for patients
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              {isLoading ? (
+                <div className="p-4 space-y-4">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <div key={i} className="flex items-center space-x-4">
+                      <Skeleton className="h-12 w-12 rounded-full" />
+                      <div className="space-y-2">
+                        <Skeleton className="h-4 w-[250px]" />
+                        <Skeleton className="h-4 w-[200px]" />
                       </div>
                     </div>
-                  </div>
-                )}
-              </DialogContent>
-            </Dialog>
-          </div>
-        </div>
-        
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Invoices</CardTitle>
-              <Receipt className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{totalBillings}</div>
-              <p className="text-xs text-muted-foreground mt-1">
-                All billing records
-              </p>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Pending Amount</CardTitle>
-              <CreditCard className="h-4 w-4 text-orange-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">${pendingAmount.toFixed(2)}</div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Outstanding payments
-              </p>
-            </CardContent>
-          </Card>
-          
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-              <DollarSign className="h-4 w-4 text-green-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">${paidAmount.toFixed(2)}</div>
-              <p className="text-xs text-muted-foreground mt-1">
-                Collected payments
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-        
-        <TabsContent value="invoices" className="space-y-6">
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Invoice #</TableHead>
-                  <TableHead>Patient</TableHead>
-                  <TableHead>Issue Date</TableHead>
-                  <TableHead>Due Date</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-10">Loading...</TableCell>
-                  </TableRow>
-                ) : billings.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center py-10">No invoices found. Create your first invoice!</TableCell>
-                  </TableRow>
-                ) : (
-                  billings.map((billing) => (
-                    <TableRow key={billing.id}>
-                      <TableCell className="font-medium">{billing.invoice_number}</TableCell>
-                      <TableCell>
-                        {billing.patient 
-                          ? `${billing.patient.first_name} ${billing.patient.last_name}`
-                          : 'Unknown'
-                        }
-                      </TableCell>
-                      <TableCell>
-                        {format(new Date(billing.issue_date), 'MMM dd, yyyy')}
-                      </TableCell>
-                      <TableCell>
-                        {billing.due_date 
-                          ? format(new Date(billing.due_date), 'MMM dd, yyyy')
-                          : 'N/A'
-                        }
-                      </TableCell>
-                      <TableCell className="text-right">${billing.total_amount.toFixed(2)}</TableCell>
-                      <TableCell>{getStatusBadge(billing.payment_status)}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            onClick={() => handleViewBilling(billing)}
-                            title="View Invoice"
-                          >
-                            <Receipt className="h-4 w-4" />
-                          </Button>
-                          
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            onClick={() => handleEdit(billing)}
-                            title="Edit Invoice"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
+                  ))}
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Patient ID</TableHead>
+                      <TableHead>Item</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredBillingItems.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                          No billing items found
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredBillingItems.map((item) => (
+                        <TableRow key={item.id}>
+                          <TableCell className="font-medium">{item.patient_id}</TableCell>
+                          <TableCell>{item.item_name}</TableCell>
+                          <TableCell>
+                            <span className="capitalize">{item.item_category}</span>
+                          </TableCell>
+                          <TableCell>{format(new Date(item.billing_date), "MMM dd, yyyy")}</TableCell>
+                          <TableCell>${(item.total_price || item.unit_price * item.quantity).toFixed(2)}</TableCell>
+                          <TableCell>
+                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(item.payment_status)}`}>
+                              {item.payment_status.charAt(0).toUpperCase() + item.payment_status.slice(1)}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-2">
                               <Button 
                                 variant="ghost" 
                                 size="icon" 
-                                onClick={() => setDeleteId(billing.id)}
-                                title="Delete Invoice"
+                                onClick={() => handleAddItemToInvoice(item)}
+                                disabled={item.payment_status !== "pending"}
                               >
-                                <Trash2 className="h-4 w-4" />
+                                <FileText className="h-4 w-4" />
                               </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  This will permanently delete invoice #{billing.invoice_number}.
-                                  This action cannot be undone.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel onClick={() => setDeleteId(null)}>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </TabsContent>
-        
-        <TabsContent value="payments" className="space-y-6">
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Invoice #</TableHead>
-                  <TableHead>Patient</TableHead>
-                  <TableHead>Payment Date</TableHead>
-                  <TableHead>Payment Method</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10">Loading...</TableCell>
-                  </TableRow>
-                ) : billings.filter(b => b.payment_status === 'paid').length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center py-10">No payments found.</TableCell>
-                  </TableRow>
-                ) : (
-                  billings
-                    .filter(b => b.payment_status === 'paid')
-                    .map((billing) => (
-                      <TableRow key={billing.id}>
-                        <TableCell className="font-medium">{billing.invoice_number}</TableCell>
-                        <TableCell>
-                          {billing.patient 
-                            ? `${billing.patient.first_name} ${billing.patient.last_name}`
-                            : 'Unknown'
-                          }
-                        </TableCell>
-                        <TableCell>
-                          {billing.payment_date 
-                            ? format(new Date(billing.payment_date), 'MMM dd, yyyy')
-                            : 'N/A'
-                          }
-                        </TableCell>
-                        <TableCell className="capitalize">
-                          {billing.payment_method || 'N/A'}
-                        </TableCell>
-                        <TableCell className="text-right">${(billing.paid_amount || 0).toFixed(2)}</TableCell>
-                        <TableCell>{getStatusBadge(billing.payment_status)}</TableCell>
-                      </TableRow>
-                    ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Add Billing Item Dialog */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="sm:max-w-[525px]">
+          <DialogHeader>
+            <DialogTitle>Add Billing Item</DialogTitle>
+            <DialogDescription>
+              Add a new billable item for a patient
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit}>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="patient_id" className="text-right">
+                  Patient
+                </Label>
+                <Select
+                  value={formData.patient_id}
+                  onValueChange={(value) => handleSelectChange("patient_id", value)}
+                >
+                  <SelectTrigger className="col-span-3">
+                    <SelectValue placeholder="Select patient" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {patients.map((patient) => (
+                      <SelectItem key={patient.id} value={patient.id}>
+                        {patient.first_name} {patient.last_name} ({patient.patient_id})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="item_name" className="text-right">
+                  Item Name
+                </Label>
+                <Input
+                  id="item_name"
+                  name="item_name"
+                  value={formData.item_name}
+                  onChange={handleInputChange}
+                  className="col-span-3"
+                />
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="item_category" className="text-right">
+                  Category
+                </Label>
+                <Select
+                  value={formData.item_category}
+                  onValueChange={(value) => handleSelectChange("item_category", value)}
+                >
+                  <SelectTrigger className="col-span-3">
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="consultation">Consultation</SelectItem>
+                    <SelectItem value="procedure">Procedure</SelectItem>
+                    <SelectItem value="laboratory">Laboratory</SelectItem>
+                    <SelectItem value="radiology">Radiology</SelectItem>
+                    <SelectItem value="medication">Medication</SelectItem>
+                    <SelectItem value="supplies">Supplies</SelectItem>
+                    <SelectItem value="room">Room Charges</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="quantity" className="text-right">
+                  Quantity
+                </Label>
+                <Input
+                  id="quantity"
+                  name="quantity"
+                  type="number"
+                  min="1"
+                  value={formData.quantity}
+                  onChange={handleInputChange}
+                  className="col-span-3"
+                />
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="unit_price" className="text-right">
+                  Unit Price
+                </Label>
+                <Input
+                  id="unit_price"
+                  name="unit_price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={formData.unit_price}
+                  onChange={handleInputChange}
+                  className="col-span-3"
+                />
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="total_price" className="text-right">
+                  Total Price
+                </Label>
+                <Input
+                  id="total_price"
+                  value={(formData.quantity * formData.unit_price).toFixed(2)}
+                  readOnly
+                  className="col-span-3 bg-muted"
+                />
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="billing_date" className="text-right">
+                  Billing Date
+                </Label>
+                <div className="col-span-3">
+                  <DatePickerWrapper
+                    date={formData.billing_date}
+                    setDate={handleDateChange}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="payment_status" className="text-right">
+                  Status
+                </Label>
+                <Select
+                  value={formData.payment_status}
+                  onValueChange={(value) => handleSelectChange("payment_status", value)}
+                >
+                  <SelectTrigger className="col-span-3">
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="paid">Paid</SelectItem>
+                    <SelectItem value="overdue">Overdue</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {formData.payment_status === "paid" && (
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="payment_method" className="text-right">
+                    Payment Method
+                  </Label>
+                  <Select
+                    value={formData.payment_method || ""}
+                    onValueChange={(value) => handleSelectChange("payment_method", value)}
+                  >
+                    <SelectTrigger className="col-span-3">
+                      <SelectValue placeholder="Select payment method" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="cash">Cash</SelectItem>
+                      <SelectItem value="credit_card">Credit Card</SelectItem>
+                      <SelectItem value="debit_card">Debit Card</SelectItem>
+                      <SelectItem value="insurance">Insurance</SelectItem>
+                      <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="notes" className="text-right">
+                  Notes
+                </Label>
+                <Input
+                  id="notes"
+                  name="notes"
+                  value={formData.notes || ""}
+                  onChange={handleInputChange}
+                  className="col-span-3"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Saving..." : "Save"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Invoice Dialog */}
+      <Dialog open={isInvoiceDialogOpen} onOpenChange={setIsInvoiceDialogOpen}>
+        <DialogContent className="sm:max-w-[700px]">
+          <DialogHeader>
+            <DialogTitle>Create Invoice</DialogTitle>
+            <DialogDescription>
+              Create a new invoice for a patient
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="patient" className="text-right">
+                Patient
+              </Label>
+              <Select
+                value={selectedPatient}
+                onValueChange={setSelectedPatient}
+                disabled={invoiceItems.length > 0}
+              >
+                <SelectTrigger className="col-span-3">
+                  <SelectValue placeholder="Select patient" />
+                </SelectTrigger>
+                <SelectContent>
+                  {patients.map((patient) => (
+                    <SelectItem key={patient.id} value={patient.id}>
+                      {patient.first_name} {patient.last_name} ({patient.patient_id})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="invoice_date" className="text-right">
+                Invoice Date
+              </Label>
+              <div className="col-span-3">
+                <DatePickerWrapper
+                  date={invoiceDate}
+                  setDate={setInvoiceDate}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="due_date" className="text-right">
+                Due Date
+              </Label>
+              <div className="col-span-3">
+                <DatePickerWrapper
+                  date={dueDate}
+                  setDate={setDueDate}
+                />
+              </div>
+            </div>
+
+            <div className="border rounded-md p-4 mt-4">
+              <h3 className="font-medium mb-2">Invoice Items</h3>
+              {invoiceItems.length === 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  No items added yet. Add items from the Billing Items tab.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Item</TableHead>
+                        <TableHead>Category</TableHead>
+                        <TableHead>Quantity</TableHead>
+                        <TableHead>Unit Price</TableHead>
+                        <TableHead>Total</TableHead>
+                        <TableHead></TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {invoiceItems.map((item) => (
+                        <TableRow key={item.id}>
+                          <TableCell>{item.item_name}</TableCell>
+                          <TableCell className="capitalize">{item.item_category}</TableCell>
+                          <TableCell>{item.quantity}</TableCell>
+                          <TableCell>${item.unit_price.toFixed(2)}</TableCell>
+                          <TableCell>${(item.total_price || item.unit_price * item.quantity).toFixed(2)}</TableCell>
+                          <TableCell>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              onClick={() => handleRemoveItemFromInvoice(item.id)}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      <TableRow>
+                        <TableCell colSpan={4} className="text-right font-medium">
+                          Total:
+                        </TableCell>
+                        <TableCell className="font-bold">
+                          ${calculateTotalAmount()}
+                        </TableCell>
+                        <TableCell></TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              onClick={handleCreateInvoice} 
+              disabled={isSubmitting || invoiceItems.length === 0}
+            >
+              {isSubmitting ? "Creating..." : "Create Invoice"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
-};
-
-export default BillingPage;
+}

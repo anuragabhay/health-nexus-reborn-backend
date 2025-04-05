@@ -27,6 +27,15 @@ export function DatePicker({
   placeholder = "Pick a date",
   disabled = false,
 }: DatePickerProps) {
+  const handleSelect = React.useCallback(
+    (selectedDate?: Date) => {
+      if (setDate) {
+        setDate(selectedDate);
+      }
+    },
+    [setDate]
+  );
+
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -47,7 +56,7 @@ export function DatePicker({
         <Calendar
           mode="single"
           selected={date}
-          onSelect={setDate}
+          onSelect={handleSelect}
           initialFocus
           className="pointer-events-auto"
         />
