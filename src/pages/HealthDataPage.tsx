@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -95,7 +94,7 @@ const HealthDataPage = () => {
       
       if (error) throw error;
       
-      setHealthData(data || []);
+      setHealthData(data as HealthData[] || []);
     } catch (error: any) {
       toast({
         title: "Error",
@@ -186,23 +185,24 @@ const HealthDataPage = () => {
     
     try {
       // Convert empty strings to null for numeric fields
-      const dataToInsert = Object.entries(formData).reduce((acc, [key, value]) => {
-        if (key !== 'notes' && value === '') {
-          acc[key] = null;
-        } else if (key !== 'notes' && value !== '') {
-          acc[key] = parseFloat(value);
-        } else {
-          acc[key] = value;
-        }
-        return acc;
-      }, {} as Record<string, any>);
+      const dataToInsert = {
+        user_id: user.id,
+        blood_pressure_systolic: formData.blood_pressure_systolic ? parseFloat(formData.blood_pressure_systolic) : null,
+        blood_pressure_diastolic: formData.blood_pressure_diastolic ? parseFloat(formData.blood_pressure_diastolic) : null,
+        heart_rate: formData.heart_rate ? parseFloat(formData.heart_rate) : null,
+        blood_sugar: formData.blood_sugar ? parseFloat(formData.blood_sugar) : null,
+        cholesterol_total: formData.cholesterol_total ? parseFloat(formData.cholesterol_total) : null,
+        cholesterol_hdl: formData.cholesterol_hdl ? parseFloat(formData.cholesterol_hdl) : null,
+        cholesterol_ldl: formData.cholesterol_ldl ? parseFloat(formData.cholesterol_ldl) : null,
+        weight: formData.weight ? parseFloat(formData.weight) : null,
+        height: formData.height ? parseFloat(formData.height) : null,
+        bmi: formData.bmi ? parseFloat(formData.bmi) : null,
+        notes: formData.notes || null
+      };
       
       const { error } = await supabase
         .from('health_data')
-        .insert([{ 
-          user_id: user.id,
-          ...dataToInsert
-        }]);
+        .insert([dataToInsert]);
       
       if (error) throw error;
       
@@ -228,16 +228,19 @@ const HealthDataPage = () => {
     
     try {
       // Convert empty strings to null for numeric fields
-      const dataToUpdate = Object.entries(formData).reduce((acc, [key, value]) => {
-        if (key !== 'notes' && value === '') {
-          acc[key] = null;
-        } else if (key !== 'notes' && value !== '') {
-          acc[key] = parseFloat(value);
-        } else {
-          acc[key] = value;
-        }
-        return acc;
-      }, {} as Record<string, any>);
+      const dataToUpdate = {
+        blood_pressure_systolic: formData.blood_pressure_systolic ? parseFloat(formData.blood_pressure_systolic) : null,
+        blood_pressure_diastolic: formData.blood_pressure_diastolic ? parseFloat(formData.blood_pressure_diastolic) : null,
+        heart_rate: formData.heart_rate ? parseFloat(formData.heart_rate) : null,
+        blood_sugar: formData.blood_sugar ? parseFloat(formData.blood_sugar) : null,
+        cholesterol_total: formData.cholesterol_total ? parseFloat(formData.cholesterol_total) : null,
+        cholesterol_hdl: formData.cholesterol_hdl ? parseFloat(formData.cholesterol_hdl) : null,
+        cholesterol_ldl: formData.cholesterol_ldl ? parseFloat(formData.cholesterol_ldl) : null,
+        weight: formData.weight ? parseFloat(formData.weight) : null,
+        height: formData.height ? parseFloat(formData.height) : null,
+        bmi: formData.bmi ? parseFloat(formData.bmi) : null,
+        notes: formData.notes || null
+      };
       
       const { error } = await supabase
         .from('health_data')

@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/components/ui/use-toast';
@@ -36,14 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Calendar,
-  CalendarCell,
-  CalendarGrid,
-  CalendarHeader,
-  CalendarHeadCell,
-  CalendarViewControl
-} from "@/components/ui/calendar"
+import { Calendar } from "@/components/ui/calendar";
 import { 
   Search,
   Plus,
@@ -59,12 +51,12 @@ interface Appointment {
   patient_id: string;
   appointment_date: string;
   appointment_type: string;
-  doctor_name: string;
-  notes: string;
+  doctor_name: string | null;
+  notes: string | null;
   status: string;
   created_at: string;
   updated_at: string;
-  patient: {
+  patient?: {
     first_name: string;
     last_name: string;
   };
@@ -111,7 +103,7 @@ const AppointmentsPage = () => {
       
       if (error) throw error;
       
-      setAppointments(data || []);
+      setAppointments(data as Appointment[] || []);
     } catch (error: any) {
       toast({
         title: "Error",
@@ -132,7 +124,7 @@ const AppointmentsPage = () => {
       
       if (error) throw error;
       
-      setPatients(data || []);
+      setPatients(data as Patient[] || []);
     } catch (error: any) {
       toast({
         title: "Error",
@@ -179,9 +171,18 @@ const AppointmentsPage = () => {
 
   const handleAddAppointment = async () => {
     try {
+      const appointmentData = {
+        patient_id: formData.patient_id,
+        appointment_date: formData.appointment_date,
+        appointment_type: formData.appointment_type,
+        doctor_name: formData.doctor_name || null,
+        notes: formData.notes || null,
+        status: formData.status
+      };
+
       const { error } = await supabase
         .from('appointments')
-        .insert([formData]);
+        .insert([appointmentData]);
       
       if (error) throw error;
       
@@ -214,9 +215,18 @@ const AppointmentsPage = () => {
     if (!selectedAppointment) return;
     
     try {
+      const appointmentData = {
+        patient_id: formData.patient_id,
+        appointment_date: formData.appointment_date,
+        appointment_type: formData.appointment_type,
+        doctor_name: formData.doctor_name || null,
+        notes: formData.notes || null,
+        status: formData.status
+      };
+
       const { error } = await supabase
         .from('appointments')
-        .update(formData)
+        .update(appointmentData)
         .eq('id', selectedAppointment.id);
       
       if (error) throw error;

@@ -22,6 +22,16 @@ interface DashboardCounts {
   radiology_exams: number;
 }
 
+interface HealthDataItem {
+  id: string;
+  user_id: string;
+  blood_pressure_systolic: number | null;
+  blood_pressure_diastolic: number | null;
+  heart_rate: number | null;
+  blood_sugar: number | null;
+  created_at: string;
+}
+
 const Dashboard = () => {
   const { user } = useAuth();
   const [counts, setCounts] = useState<DashboardCounts>({
@@ -47,17 +57,23 @@ const Dashboard = () => {
           bedsCount,
           medicationsCount,
           labTestsCount,
-          radiologyExamsCount,
-          healthDataResult
+          radiologyExamsCount
         ] = await Promise.all([
           supabase.from('patients').select('id', { count: 'exact', head: true }),
           supabase.from('appointments').select('id', { count: 'exact', head: true }),
           supabase.from('beds').select('id', { count: 'exact', head: true }),
           supabase.from('medications').select('id', { count: 'exact', head: true }),
           supabase.from('lab_tests').select('id', { count: 'exact', head: true }),
-          supabase.from('radiology_exams').select('id', { count: 'exact', head: true }),
-          supabase.from('health_data').select('*').eq('user_id', user?.id || '')
+          supabase.from('radiology_exams').select('id', { count: 'exact', head: true })
         ]);
+
+        let healthDataResult = { data: null };
+        if (user) {
+          healthDataResult = await supabase
+            .from('health_data')
+            .select('*')
+            .eq('user_id', user.id);
+        }
         
         setCounts({
           patients: patientsCount.count || 0,
@@ -70,7 +86,7 @@ const Dashboard = () => {
         
         if (healthDataResult.data) {
           // Transform data for the chart
-          const chartData = healthDataResult.data.map(record => ({
+          const chartData = (healthDataResult.data as HealthDataItem[]).map(record => ({
             name: new Date(record.created_at).toLocaleDateString(),
             systolic: record.blood_pressure_systolic,
             diastolic: record.blood_pressure_diastolic,
@@ -87,9 +103,7 @@ const Dashboard = () => {
       }
     };
     
-    if (user) {
-      fetchCounts();
-    }
+    fetchCounts();
   }, [user]);
 
   if (loading) {
