@@ -230,7 +230,7 @@ const HealthDataPage = () => {
       
       const dataToSubmit = {
         user_id: formData.user_id,
-        patient_id: formData.patient_id,
+        patient_id: formData.patient_id, // Ensure patient_id is included here
         blood_pressure_systolic: formData.blood_pressure_systolic ? Number(formData.blood_pressure_systolic) : null,
         blood_pressure_diastolic: formData.blood_pressure_diastolic ? Number(formData.blood_pressure_diastolic) : null,
         heart_rate: formData.heart_rate ? Number(formData.heart_rate) : null,
