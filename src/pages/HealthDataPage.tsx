@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -62,7 +63,7 @@ type Patient = {
 type HealthData = {
   id: string;
   user_id: string;
-  patient_id: string | null;
+  patient_id: string | null; // Explicitly define patient_id as string | null
   patient_name?: string;
   blood_pressure_systolic: number | null;
   blood_pressure_diastolic: number | null;
@@ -140,11 +141,12 @@ const HealthDataPage = () => {
       
       setPatients(patientsData || []);
       
+      // Ensure we add the patient_id property to each record
       const healthDataWithNames: HealthData[] = (healthData || []).map(record => {
         const patient = patientsData?.find(p => p.id === record.user_id);
         return {
           ...record,
-          patient_id: record.patient_id || null,
+          patient_id: record.patient_id || null, // Add patient_id with fallback to null
           patient_name: patient ? `${patient.first_name} ${patient.last_name}` : 'Unknown'
         };
       });
