@@ -18,15 +18,44 @@ import {
 import { Button } from '@/components/ui/button';
 import { Download, Plus } from 'lucide-react';
 
-// Import our new components
+// Import components and hooks
 import { useHealthData } from '@/hooks/useHealthData';
 import { HealthDataForm } from '@/components/health-data/HealthDataForm';
 import { HealthDataList } from '@/components/health-data/HealthDataList';
 import { HealthDataCharts } from '@/components/health-data/HealthDataCharts';
+import { supabase } from '@/integrations/supabase/client';
+import { useEffect } from 'react';
+import { toast } from '@/components/ui/use-toast';
+import { useNavigate } from 'react-router-dom';
 
 const HealthDataPage = () => {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<string>("list-view");
+  
+  useEffect(() => {
+    // Redirect to login if not authenticated and done loading
+    if (!authLoading && !user) {
+      toast({
+        title: "Authentication required",
+        description: "Please log in to access health data",
+        variant: "destructive",
+      });
+      navigate('/auth');
+    }
+  }, [user, authLoading, navigate]);
+  
+  // If still loading auth or no user, return loading state
+  if (authLoading || !user) {
+    return (
+      <div className="flex items-center justify-center h-[80vh]">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold mb-2">Loading...</h2>
+          <p className="text-muted-foreground">Please wait while we verify your authentication</p>
+        </div>
+      </div>
+    );
+  }
   
   const {
     healthData,

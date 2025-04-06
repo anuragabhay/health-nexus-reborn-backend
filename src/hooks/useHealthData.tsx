@@ -1,13 +1,14 @@
 
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useState, useEffect, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { toast } from '@/hooks/use-toast';
-import { HealthData, DatabaseHealthData, Patient, HealthFormData } from '@/components/health-data/types';
+import { toast } from '@/components/ui/use-toast';
+import { HealthData, DatabaseHealthData, Patient, HealthFormData, HealthDataSubscription } from '@/components/health-data/types';
 
 export const useHealthData = () => {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [healthData, setHealthData] = useState<HealthData[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [formData, setFormData] = useState<HealthFormData>({
@@ -31,8 +32,51 @@ export const useHealthData = () => {
   const [chartData, setChartData] = useState<any[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
 
+  // Set up realtime subscription to health_data table
+  useEffect(() => {
+    if (!user) return;
+    
+    // Enable REPLICA IDENTITY FULL for health_data table if not already enabled
+    const enableRealtimeChanges = async () => {
+      try {
+        const { error } = await supabase.rpc('enable_realtime_for_table', {
+          table_name: 'health_data'
+        });
+        if (error) console.error('Error enabling realtime:', error);
+      } catch (err) {
+        console.error('Failed to enable realtime:', err);
+      }
+    };
+    
+    enableRealtimeChanges();
+    
+    // Subscribe to realtime changes
+    const channel = supabase
+      .channel('health_data_changes')
+      .on('postgres_changes', 
+        {
+          event: '*', 
+          schema: 'public', 
+          table: 'health_data',
+          filter: `user_id=eq.${user.id}`
+        }, 
+        (payload) => {
+          console.log('Realtime update received:', payload);
+          // Refresh data when changes occur
+          refetch();
+        }
+      )
+      .subscribe((status) => {
+        console.log('Realtime subscription status:', status);
+      });
+    
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user]);
+
   // Reset the form to default values
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setFormData({
       user_id: user?.id || null,
       patient_id: null,
@@ -49,11 +93,11 @@ export const useHealthData = () => {
       date: new Date(),
     });
     setIsEditing(false);
-  };
+  }, [user]);
 
   // Fetch health data and patients
   const { isLoading, refetch } = useQuery({
-    queryKey: ['health-data'],
+    queryKey: ['health-data', user?.id],
     queryFn: async () => {
       if (!user) {
         console.log('No user found, skipping health data fetch');
@@ -62,57 +106,77 @@ export const useHealthData = () => {
 
       console.log('Fetching health data for user:', user.id);
       
-      const { data: healthData, error: healthError } = await supabase
-        .from('health_data')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
-      
-      if (healthError) {
-        console.error('Error fetching health data:', healthError);
-        throw healthError;
-      }
-
-      console.log('Fetched health data:', healthData);
-      
-      const { data: patientsData, error: patientsError } = await supabase
-        .from('patients')
-        .select('id, first_name, last_name');
-      
-      if (patientsError) {
-        console.error('Error fetching patients:', patientsError);
-        throw patientsError;
-      }
-      
-      setPatients(patientsData || []);
-      
-      const healthDataWithNames: HealthData[] = (healthData || []).map((record: DatabaseHealthData) => {
-        const patient = patientsData?.find(p => p.id === (record.patient_id || record.user_id));
-        return {
-          ...record,
-          patient_id: record.patient_id || record.user_id,
-          patient_name: patient ? `${patient.first_name} ${patient.last_name}` : 'Unknown'
-        };
-      });
-      
-      setHealthData(healthDataWithNames);
-      
-      if (healthDataWithNames.length > 0) {
-        const chartData = healthDataWithNames.map(record => ({
-          name: new Date(record.created_at).toLocaleDateString('en-IN'),
-          'Blood Pressure': record.blood_pressure_systolic,
-          'Heart Rate': record.heart_rate,
-          'Blood Sugar': record.blood_sugar,
-          'Weight': record.weight,
-          'BMI': record.bmi,
-        })).reverse().slice(0, 7);
+      try {
+        // Fetch health data for the current user
+        const { data: healthData, error: healthError } = await supabase
+          .from('health_data')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false });
         
-        setChartData(chartData);
+        if (healthError) {
+          console.error('Error fetching health data:', healthError);
+          throw healthError;
+        }
+
+        console.log('Fetched health data:', healthData);
+        
+        // Fetch all patients
+        const { data: patientsData, error: patientsError } = await supabase
+          .from('patients')
+          .select('id, first_name, last_name')
+          .order('first_name', { ascending: true });
+        
+        if (patientsError) {
+          console.error('Error fetching patients:', patientsError);
+          throw patientsError;
+        }
+        
+        setPatients(patientsData || []);
+        
+        // Map health data with patient names
+        const healthDataWithNames: HealthData[] = (healthData || []).map((record: DatabaseHealthData) => {
+          const patient = patientsData?.find(p => p.id === (record.patient_id || record.user_id));
+          return {
+            ...record,
+            patient_id: record.patient_id || record.user_id,
+            patient_name: patient ? `${patient.first_name} ${patient.last_name}` : 'Unknown'
+          };
+        });
+        
+        setHealthData(healthDataWithNames);
+        
+        // Prepare chart data
+        if (healthDataWithNames.length > 0) {
+          const chartData = healthDataWithNames
+            .slice(0, 7)
+            .reverse()
+            .map(record => ({
+              name: new Date(record.created_at).toLocaleDateString('en-IN'),
+              'Blood Pressure': record.blood_pressure_systolic,
+              'Heart Rate': record.heart_rate,
+              'Blood Sugar': record.blood_sugar,
+              'Weight': record.weight,
+              'BMI': record.bmi,
+            }));
+          
+          setChartData(chartData);
+        }
+        
+        return healthData;
+      } catch (error) {
+        console.error('Error in queryFn:', error);
+        toast({
+          title: "Error fetching data",
+          description: error.message || "Failed to fetch health data",
+          variant: "destructive",
+        });
+        return [];
       }
-      
-      return healthData;
     },
-    enabled: !!user
+    enabled: !!user,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30000, // Refetch every 30 seconds as a fallback
   });
 
   // Handle form submission (create/update health data)
@@ -129,14 +193,13 @@ export const useHealthData = () => {
         return;
       }
       
-      if (!formData.user_id) {
-        setFormData(prev => ({ ...prev, user_id: user.id }));
-      }
+      // Always use the current user ID
+      const userId = user.id;
 
-      console.log('Submitting health data with user_id:', formData.user_id);
+      console.log('Submitting health data with user_id:', userId);
       
       const dataToSubmit = {
-        user_id: user.id,
+        user_id: userId,
         patient_id: formData.patient_id || null,
         blood_pressure_systolic: formData.blood_pressure_systolic ? Number(formData.blood_pressure_systolic) : null,
         blood_pressure_diastolic: formData.blood_pressure_diastolic ? Number(formData.blood_pressure_diastolic) : null,
@@ -155,11 +218,12 @@ export const useHealthData = () => {
       console.log('Data to submit:', dataToSubmit);
       
       if (isEditing && formData.id) {
-        const { error } = await supabase
+        // Update existing record
+        const { data, error } = await supabase
           .from('health_data')
           .update(dataToSubmit)
           .eq('id', formData.id)
-          .eq('user_id', user.id);
+          .select();
         
         if (error) {
           console.error('Error updating health data:', error);
@@ -170,10 +234,14 @@ export const useHealthData = () => {
           title: "Success",
           description: "Health record updated successfully",
         });
+        
+        console.log('Updated health data:', data);
       } else {
-        const { error } = await supabase
+        // Create new record
+        const { data, error } = await supabase
           .from('health_data')
-          .insert(dataToSubmit);
+          .insert(dataToSubmit)
+          .select();
         
         if (error) {
           console.error('Error inserting health data:', error);
@@ -184,16 +252,22 @@ export const useHealthData = () => {
           title: "Success",
           description: "Health record added successfully",
         });
+        
+        console.log('Inserted health data:', data);
       }
       
+      // Reset form and close dialog
       resetForm();
       setDialogOpen(false);
+      
+      // Invalidate and refetch to update the UI
+      queryClient.invalidateQueries({ queryKey: ['health-data', user.id] });
       refetch();
     } catch (error: any) {
       console.error('Form submission error:', error);
       toast({
         title: "Error",
-        description: error.message,
+        description: error.message || "Failed to save health record",
         variant: "destructive",
       });
     }
@@ -223,14 +297,14 @@ export const useHealthData = () => {
   };
 
   // Handle deleting a record
-  const handleDelete = async () => {
-    if (!deleteId) return;
+  const handleDelete = async (id: string) => {
+    if (!id) return;
     
     try {
       const { error } = await supabase
         .from('health_data')
         .delete()
-        .eq('id', deleteId);
+        .eq('id', id);
       
       if (error) throw error;
       
@@ -239,12 +313,13 @@ export const useHealthData = () => {
         description: "Health record deleted successfully",
       });
       
+      // Invalidate and refetch
+      queryClient.invalidateQueries({ queryKey: ['health-data', user?.id] });
       refetch();
-      setDeleteId(null);
     } catch (error: any) {
       toast({
         title: "Error",
-        description: error.message,
+        description: error.message || "Failed to delete health record",
         variant: "destructive",
       });
     }

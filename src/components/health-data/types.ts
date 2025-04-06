@@ -61,3 +61,12 @@ export type HealthFormData = {
   notes: string;
   date: Date | undefined;
 };
+
+// Add realtime subscription type
+export type HealthDataSubscription = {
+  id: string;
+  user_id: string;
+  patient_id: string | null;
+  event_type: 'INSERT' | 'UPDATE' | 'DELETE';
+  data: HealthData;
+};

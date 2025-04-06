@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Heart, Activity, Weight, Droplets, PenLine } from 'lucide-react';
 import { DialogFooter } from '@/components/ui/dialog';
 import { HealthFormData, Patient } from './types';
+import { useAuth } from '@/hooks/useAuth';
 
 interface HealthDataFormProps {
   formData: HealthFormData;
@@ -18,6 +19,18 @@ interface HealthDataFormProps {
 }
 
 export const HealthDataForm = ({ formData, setFormData, isEditing, patients, onSubmit }: HealthDataFormProps) => {
+  const { user } = useAuth();
+  
+  // Ensure user_id is always set
+  useEffect(() => {
+    if (user && (!formData.user_id || formData.user_id !== user.id)) {
+      setFormData({
+        ...formData,
+        user_id: user.id
+      });
+    }
+  }, [user, formData.user_id]);
+  
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData({ 
@@ -43,8 +56,7 @@ export const HealthDataForm = ({ formData, setFormData, isEditing, patients, onS
   const handleSelectChange = (name: string, value: string) => {
     setFormData({
       ...formData,
-      [name]: value,
-      ...(name === 'user_id' ? { patient_id: value } : {})
+      [name]: value
     });
   };
 
@@ -54,8 +66,8 @@ export const HealthDataForm = ({ formData, setFormData, isEditing, patients, onS
         <div className="space-y-2">
           <Label htmlFor="patient_id">Patient</Label>
           <Select
-            value={formData.user_id?.toString() || undefined}
-            onValueChange={(value) => handleSelectChange('user_id', value)}
+            value={formData.patient_id?.toString() || ""}
+            onValueChange={(value) => handleSelectChange('patient_id', value)}
             disabled={isEditing}
           >
             <SelectTrigger>

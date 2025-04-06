@@ -50,7 +50,7 @@ export const HealthDataList = ({ healthData, isLoading, onEdit, onDelete }: Heal
           ) : (
             healthData.map((record) => (
               <TableRow key={record.id}>
-                <TableCell className="font-medium">{record.patient_name}</TableCell>
+                <TableCell className="font-medium">{record.patient_name || 'Unknown'}</TableCell>
                 <TableCell>{new Date(record.created_at).toLocaleDateString('en-IN')}</TableCell>
                 <TableCell>
                   {record.blood_pressure_systolic && record.blood_pressure_diastolic 
