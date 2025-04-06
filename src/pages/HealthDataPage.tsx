@@ -140,13 +140,14 @@ const HealthDataPage = () => {
       
       setPatients(patientsData || []);
       
-      const healthDataWithNames = healthData?.map(record => {
-        const patient = patientsData?.find(p => p.id === record.patient_id || p.id === record.user_id);
+      const healthDataWithNames: HealthData[] = (healthData || []).map(record => {
+        const patient = patientsData?.find(p => p.id === record.user_id);
         return {
           ...record,
+          patient_id: record.patient_id || null,
           patient_name: patient ? `${patient.first_name} ${patient.last_name}` : 'Unknown'
         };
-      }) || [];
+      });
       
       setHealthData(healthDataWithNames);
       
