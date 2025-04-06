@@ -16,7 +16,14 @@ export const supabase = createClient<Database>(
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      storageKey: 'health-nexus-auth'
+      storageKey: 'health-nexus-auth',
+      detectSessionInUrl: true,
+      flowType: 'pkce'
     }
   }
 );
+
+// Add debug logging for auth events
+supabase.auth.onAuthStateChange((event, session) => {
+  console.log(`Auth state changed: ${event}`, session?.user?.id);
+});

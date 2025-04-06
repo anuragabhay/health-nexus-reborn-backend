@@ -9,7 +9,7 @@ type AuthContextType = {
   user: User | null;
   signUp: (email: string, password: string, name: string, role?: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
-  signOut: () => Promise<void>; // Changed from logout to signOut
+  signOut: () => Promise<void>; 
   loading: boolean;
 };
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -122,7 +122,7 @@ const HealthDataPage = () => {
   const [healthData, setHealthData] = useState<HealthData[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [formData, setFormData] = useState<HealthFormData>({
-    user_id: null,
+    user_id: user?.id || null,
     patient_id: null,
     blood_pressure_systolic: '',
     blood_pressure_diastolic: '',
@@ -141,26 +141,51 @@ const HealthDataPage = () => {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [chartData, setChartData] = useState<any[]>([]);
 
+  useEffect(() => {
+    if (user) {
+      setFormData(prev => ({
+        ...prev,
+        user_id: user.id
+      }));
+    }
+  }, [user]);
+
   const { isLoading, refetch } = useQuery({
     queryKey: ['health-data'],
     queryFn: async () => {
+      if (!user) {
+        console.log('No user found, skipping health data fetch');
+        return [];
+      }
+
+      console.log('Fetching health data for user:', user.id);
+      
       const { data: healthData, error: healthError } = await supabase
         .from('health_data')
         .select('*')
+        .eq('user_id', user.id)
         .order('created_at', { ascending: false });
       
-      if (healthError) throw healthError;
+      if (healthError) {
+        console.error('Error fetching health data:', healthError);
+        throw healthError;
+      }
 
+      console.log('Fetched health data:', healthData);
+      
       const { data: patientsData, error: patientsError } = await supabase
         .from('patients')
         .select('id, first_name, last_name');
       
-      if (patientsError) throw patientsError;
+      if (patientsError) {
+        console.error('Error fetching patients:', patientsError);
+        throw patientsError;
+      }
       
       setPatients(patientsData || []);
       
       const healthDataWithNames: HealthData[] = (healthData || []).map((record: DatabaseHealthData) => {
-        const patient = patientsData?.find(p => p.id === record.user_id);
+        const patient = patientsData?.find(p => p.id === (record.patient_id || record.user_id));
         return {
           ...record,
           patient_id: record.patient_id || record.user_id,
@@ -184,12 +209,13 @@ const HealthDataPage = () => {
       }
       
       return healthData;
-    }
+    },
+    enabled: !!user
   });
 
   const resetForm = () => {
     setFormData({
-      user_id: null,
+      user_id: user?.id || null,
       patient_id: null,
       blood_pressure_systolic: '',
       blood_pressure_diastolic: '',
@@ -238,18 +264,24 @@ const HealthDataPage = () => {
     e.preventDefault();
     
     try {
-      if (!formData.user_id) {
+      if (!user) {
         toast({
-          title: "Validation Error",
-          description: "Please select a patient",
+          title: "Authentication Error",
+          description: "You must be logged in to save health records",
           variant: "destructive",
         });
         return;
       }
       
+      if (!formData.user_id) {
+        setFormData(prev => ({ ...prev, user_id: user.id }));
+      }
+
+      console.log('Submitting health data with user_id:', formData.user_id);
+      
       const dataToSubmit = {
-        user_id: formData.user_id,
-        patient_id: formData.patient_id,
+        user_id: user.id,
+        patient_id: formData.patient_id || null,
         blood_pressure_systolic: formData.blood_pressure_systolic ? Number(formData.blood_pressure_systolic) : null,
         blood_pressure_diastolic: formData.blood_pressure_diastolic ? Number(formData.blood_pressure_diastolic) : null,
         heart_rate: formData.heart_rate ? Number(formData.heart_rate) : null,
@@ -264,13 +296,19 @@ const HealthDataPage = () => {
         created_at: formData.date ? new Date(formData.date).toISOString() : new Date().toISOString()
       };
       
+      console.log('Data to submit:', dataToSubmit);
+      
       if (isEditing && formData.id) {
         const { error } = await supabase
           .from('health_data')
           .update(dataToSubmit)
-          .eq('id', formData.id);
+          .eq('id', formData.id)
+          .eq('user_id', user.id);
         
-        if (error) throw error;
+        if (error) {
+          console.error('Error updating health data:', error);
+          throw error;
+        }
         
         toast({
           title: "Success",
@@ -281,7 +319,10 @@ const HealthDataPage = () => {
           .from('health_data')
           .insert(dataToSubmit);
         
-        if (error) throw error;
+        if (error) {
+          console.error('Error inserting health data:', error);
+          throw error;
+        }
         
         toast({
           title: "Success",
@@ -293,6 +334,7 @@ const HealthDataPage = () => {
       setDialogOpen(false);
       refetch();
     } catch (error: any) {
+      console.error('Form submission error:', error);
       toast({
         title: "Error",
         description: error.message,
