@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -38,8 +39,11 @@ export const useHealthData = () => {
     // Enable REPLICA IDENTITY FULL for health_data table if not already enabled
     const enableRealtimeChanges = async () => {
       try {
-        // Fixed: Use correct typing for RPC call
-        const { error } = await supabase.rpc<SupabaseRPC['enable_realtime_for_table']>('enable_realtime_for_table', {
+        // Fixed: Correctly specify the input Params and Return types for the RPC call
+        const { error } = await supabase.rpc<
+          SupabaseRPC['enable_realtime_for_table']['Params'], 
+          SupabaseRPC['enable_realtime_for_table']['Returns']
+        >('enable_realtime_for_table', {
           table_name: 'health_data'
         });
         if (error) console.error('Error enabling realtime:', error);

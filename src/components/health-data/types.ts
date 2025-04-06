@@ -73,5 +73,8 @@ export type HealthDataSubscription = {
 
 // RPC function types
 export type SupabaseRPC = {
-  enable_realtime_for_table: (params: { table_name: string }) => Promise<{ error: any } | null>;
+  enable_realtime_for_table: {
+    Params: { table_name: string };
+    Returns: { error: any } | null;
+  };
 };
