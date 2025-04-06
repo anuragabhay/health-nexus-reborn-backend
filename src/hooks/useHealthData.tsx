@@ -3,7 +3,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from '@/components/ui/use-toast';
-import { HealthData, DatabaseHealthData, Patient, HealthFormData, HealthDataSubscription, SupabaseRPC } from '@/components/health-data/types';
+import { 
+  HealthData, 
+  DatabaseHealthData, 
+  Patient, 
+  HealthFormData, 
+  HealthDataSubscription,
+  EnableRealtimeArgs,
+  EnableRealtimeReturns
+} from '@/components/health-data/types';
 
 export const useHealthData = () => {
   const { user } = useAuth();
@@ -36,12 +44,10 @@ export const useHealthData = () => {
     
     const enableRealtimeChanges = async () => {
       try {
-        const { error } = await supabase.rpc<
-          SupabaseRPC['enable_realtime_for_table']['Args'],
-          SupabaseRPC['enable_realtime_for_table']['Returns']
-        >('enable_realtime_for_table', {
+        const { error } = await supabase.rpc('enable_realtime_for_table', {
           table_name: 'health_data'
-        });
+        } as EnableRealtimeArgs);
+        
         if (error) console.error('Error enabling realtime:', error);
       } catch (err) {
         console.error('Failed to enable realtime:', err);

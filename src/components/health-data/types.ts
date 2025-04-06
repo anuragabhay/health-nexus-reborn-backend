@@ -71,10 +71,20 @@ export type HealthDataSubscription = {
   data: HealthData;
 };
 
+// Define the RPC functions correctly
+export type EnableRealtimeArgs = {
+  table_name: string;
+};
+
+export type EnableRealtimeReturns = {
+  success: boolean;
+  error: any;
+} | null;
+
 // Updated RPC function types with correct structure
 export type SupabaseRPC = {
   enable_realtime_for_table: {
-    Args: { table_name: string };
-    Returns: { success: boolean; error: any } | null;
+    Args: EnableRealtimeArgs;
+    Returns: EnableRealtimeReturns;
   };
 };

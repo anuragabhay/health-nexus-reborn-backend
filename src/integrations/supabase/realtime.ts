@@ -1,5 +1,5 @@
 import { supabase } from './client';
-import { SupabaseRPC } from '@/components/health-data/types';
+import { EnableRealtimeArgs, EnableRealtimeReturns } from '@/components/health-data/types';
 
 /**
  * Enable realtime features for a specific table
@@ -8,12 +8,9 @@ import { SupabaseRPC } from '@/components/health-data/types';
  */
 export const enableRealtimeForTable = async (tableName: string): Promise<{ success: boolean; error?: any }> => {
   try {
-    const { error } = await supabase.rpc<
-      SupabaseRPC['enable_realtime_for_table']['Args'], 
-      SupabaseRPC['enable_realtime_for_table']['Returns']
-    >('enable_realtime_for_table', {
+    const { error } = await supabase.rpc('enable_realtime_for_table', {
       table_name: tableName
-    });
+    } as EnableRealtimeArgs);
     
     if (error) {
       console.error(`Error enabling realtime for ${tableName}:`, error);
