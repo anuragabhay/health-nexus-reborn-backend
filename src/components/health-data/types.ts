@@ -71,10 +71,10 @@ export type HealthDataSubscription = {
   data: HealthData;
 };
 
-// RPC function types
+// RPC function types - fixing the generic type parameters
 export type SupabaseRPC = {
   enable_realtime_for_table: {
-    Params: { table_name: string };
+    Args: { table_name: string };
     Returns: { error: any } | null;
   };
 };

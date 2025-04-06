@@ -9,9 +9,9 @@ import { SupabaseRPC } from '@/components/health-data/types';
  */
 export const enableRealtimeForTable = async (tableName: string): Promise<{ success: boolean; error?: any }> => {
   try {
-    // Fixed: Correctly specify the input Params and Return types for the RPC call
+    // Fixed: Using Args instead of Params for the correct type parameter
     const { error } = await supabase.rpc<
-      SupabaseRPC['enable_realtime_for_table']['Params'], 
+      SupabaseRPC['enable_realtime_for_table']['Args'], 
       SupabaseRPC['enable_realtime_for_table']['Returns']
     >('enable_realtime_for_table', {
       table_name: tableName

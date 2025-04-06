@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -32,16 +31,13 @@ export const useHealthData = () => {
   const [chartData, setChartData] = useState<any[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  // Set up realtime subscription to health_data table
   useEffect(() => {
     if (!user) return;
     
-    // Enable REPLICA IDENTITY FULL for health_data table if not already enabled
     const enableRealtimeChanges = async () => {
       try {
-        // Fixed: Correctly specify the input Params and Return types for the RPC call
         const { error } = await supabase.rpc<
-          SupabaseRPC['enable_realtime_for_table']['Params'], 
+          SupabaseRPC['enable_realtime_for_table']['Args'], 
           SupabaseRPC['enable_realtime_for_table']['Returns']
         >('enable_realtime_for_table', {
           table_name: 'health_data'
@@ -54,7 +50,6 @@ export const useHealthData = () => {
     
     enableRealtimeChanges();
     
-    // Subscribe to realtime changes
     const channel = supabase
       .channel('health_data_changes')
       .on('postgres_changes', 
@@ -66,7 +61,6 @@ export const useHealthData = () => {
         }, 
         (payload) => {
           console.log('Realtime update received:', payload);
-          // Refresh data when changes occur
           refetch();
         }
       )
@@ -79,7 +73,6 @@ export const useHealthData = () => {
     };
   }, [user]);
 
-  // Reset the form to default values
   const resetForm = useCallback(() => {
     setFormData({
       user_id: user?.id || null,
@@ -99,7 +92,6 @@ export const useHealthData = () => {
     setIsEditing(false);
   }, [user]);
 
-  // Fetch health data and patients
   const { isLoading, refetch } = useQuery({
     queryKey: ['health-data', user?.id],
     queryFn: async () => {
@@ -111,7 +103,6 @@ export const useHealthData = () => {
       console.log('Fetching health data for user:', user.id);
       
       try {
-        // Fetch health data for the current user
         const { data: healthData, error: healthError } = await supabase
           .from('health_data')
           .select('*')
@@ -125,7 +116,6 @@ export const useHealthData = () => {
 
         console.log('Fetched health data:', healthData);
         
-        // Fetch all patients
         const { data: patientsData, error: patientsError } = await supabase
           .from('patients')
           .select('id, first_name, last_name')
@@ -138,7 +128,6 @@ export const useHealthData = () => {
         
         setPatients(patientsData || []);
         
-        // Map health data with patient names
         const healthDataWithNames: HealthData[] = (healthData || []).map((record: DatabaseHealthData) => {
           const patient = patientsData?.find(p => p.id === (record.patient_id || record.user_id));
           return {
@@ -150,7 +139,6 @@ export const useHealthData = () => {
         
         setHealthData(healthDataWithNames);
         
-        // Prepare chart data
         if (healthDataWithNames.length > 0) {
           const chartData = healthDataWithNames
             .slice(0, 7)
@@ -180,10 +168,9 @@ export const useHealthData = () => {
     },
     enabled: !!user,
     refetchOnWindowFocus: true,
-    refetchInterval: 30000, // Refetch every 30 seconds as a fallback
+    refetchInterval: 30000,
   });
 
-  // Handle form submission (create/update health data)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -197,7 +184,6 @@ export const useHealthData = () => {
         return;
       }
       
-      // Always use the current user ID
       const userId = user.id;
 
       console.log('Submitting health data with user_id:', userId);
@@ -222,7 +208,6 @@ export const useHealthData = () => {
       console.log('Data to submit:', dataToSubmit);
       
       if (isEditing && formData.id) {
-        // Update existing record
         const { data, error } = await supabase
           .from('health_data')
           .update(dataToSubmit)
@@ -241,7 +226,6 @@ export const useHealthData = () => {
         
         console.log('Updated health data:', data);
       } else {
-        // Create new record
         const { data, error } = await supabase
           .from('health_data')
           .insert(dataToSubmit)
@@ -260,11 +244,9 @@ export const useHealthData = () => {
         console.log('Inserted health data:', data);
       }
       
-      // Reset form and close dialog
       resetForm();
       setDialogOpen(false);
       
-      // Invalidate and refetch to update the UI
       queryClient.invalidateQueries({ queryKey: ['health-data', user.id] });
       refetch();
     } catch (error: any) {
@@ -277,7 +259,6 @@ export const useHealthData = () => {
     }
   };
 
-  // Handle editing an existing record
   const handleEdit = (record: HealthData) => {
     setFormData({
       id: record.id,
@@ -300,7 +281,6 @@ export const useHealthData = () => {
     setDialogOpen(true);
   };
 
-  // Handle deleting a record
   const handleDelete = async (id: string) => {
     if (!id) return;
     
@@ -317,7 +297,6 @@ export const useHealthData = () => {
         description: "Health record deleted successfully",
       });
       
-      // Invalidate and refetch
       queryClient.invalidateQueries({ queryKey: ['health-data', user?.id] });
       refetch();
     } catch (error: any) {
@@ -329,7 +308,6 @@ export const useHealthData = () => {
     }
   };
 
-  // Export data as CSV
   const exportData = () => {
     if (healthData.length === 0) {
       toast({
