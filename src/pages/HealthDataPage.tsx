@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -63,6 +62,7 @@ type Patient = {
 type DatabaseHealthData = {
   id: string;
   user_id: string;
+  patient_id?: string | null;
   blood_pressure_systolic: number | null;
   blood_pressure_diastolic: number | null;
   heart_rate: number | null;
@@ -159,12 +159,11 @@ const HealthDataPage = () => {
       
       setPatients(patientsData || []);
       
-      // Transform the raw database records to our HealthData type
       const healthDataWithNames: HealthData[] = (healthData || []).map((record: DatabaseHealthData) => {
         const patient = patientsData?.find(p => p.id === record.user_id);
         return {
           ...record,
-          patient_id: record.user_id, // Set patient_id to user_id since that's what's used in the database
+          patient_id: record.patient_id || record.user_id,
           patient_name: patient ? `${patient.first_name} ${patient.last_name}` : 'Unknown'
         };
       });
@@ -250,6 +249,7 @@ const HealthDataPage = () => {
       
       const dataToSubmit = {
         user_id: formData.user_id,
+        patient_id: formData.patient_id,
         blood_pressure_systolic: formData.blood_pressure_systolic ? Number(formData.blood_pressure_systolic) : null,
         blood_pressure_diastolic: formData.blood_pressure_diastolic ? Number(formData.blood_pressure_diastolic) : null,
         heart_rate: formData.heart_rate ? Number(formData.heart_rate) : null,
