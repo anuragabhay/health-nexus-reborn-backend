@@ -70,3 +70,8 @@ export type HealthDataSubscription = {
   event_type: 'INSERT' | 'UPDATE' | 'DELETE';
   data: HealthData;
 };
+
+// RPC function types
+export type SupabaseRPC = {
+  enable_realtime_for_table: (params: { table_name: string }) => Promise<void>;
+};

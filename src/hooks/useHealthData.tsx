@@ -39,8 +39,9 @@ export const useHealthData = () => {
     // Enable REPLICA IDENTITY FULL for health_data table if not already enabled
     const enableRealtimeChanges = async () => {
       try {
+        // Fixed: Type the parameter properly as { table_name: string }
         const { error } = await supabase.rpc('enable_realtime_for_table', {
-          table_name: 'health_data'
+          table_name: 'health_data' as string
         });
         if (error) console.error('Error enabling realtime:', error);
       } catch (err) {

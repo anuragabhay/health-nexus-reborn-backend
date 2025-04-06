@@ -8,8 +8,9 @@ import { supabase } from './client';
  */
 export const enableRealtimeForTable = async (tableName: string): Promise<{ success: boolean; error?: any }> => {
   try {
+    // Fixed: Type the parameter properly as { table_name: string }
     const { error } = await supabase.rpc('enable_realtime_for_table', {
-      table_name: tableName
+      table_name: tableName as string
     });
     
     if (error) {
