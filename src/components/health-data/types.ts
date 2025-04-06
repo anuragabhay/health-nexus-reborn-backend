@@ -80,3 +80,8 @@ export type EnableRealtimeReturns = {
   success: boolean;
   error: any;
 } | null;
+
+// Extended Database interface to include the RPC functions
+export interface ExtendedRPCFunctions {
+  enable_realtime_for_table: (args: EnableRealtimeArgs) => Promise<EnableRealtimeReturns>;
+}

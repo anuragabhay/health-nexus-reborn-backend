@@ -11,7 +11,8 @@ import {
   HealthFormData, 
   HealthDataSubscription,
   EnableRealtimeArgs,
-  EnableRealtimeReturns
+  EnableRealtimeReturns,
+  ExtendedRPCFunctions
 } from '@/components/health-data/types';
 
 export const useHealthData = () => {
@@ -45,13 +46,13 @@ export const useHealthData = () => {
     
     const enableRealtimeChanges = async () => {
       try {
-        // Use type assertion for the RPC call
-        const { error } = await supabase.rpc(
-          'enable_realtime_for_table',
-          { table_name: 'health_data' } as any
-        );
+        // Cast supabase.rpc to include our custom function type
+        const rpc = supabase.rpc as unknown as ExtendedRPCFunctions;
+        const result = await rpc.enable_realtime_for_table({ 
+          table_name: 'health_data' 
+        });
         
-        if (error) console.error('Error enabling realtime:', error);
+        if (result?.error) console.error('Error enabling realtime:', result.error);
       } catch (err) {
         console.error('Failed to enable realtime:', err);
       }

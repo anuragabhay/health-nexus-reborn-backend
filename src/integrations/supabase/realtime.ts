@@ -1,6 +1,10 @@
 
 import { supabase } from './client';
-import { EnableRealtimeArgs, EnableRealtimeReturns } from '@/components/health-data/types';
+import { 
+  EnableRealtimeArgs, 
+  EnableRealtimeReturns,
+  ExtendedRPCFunctions
+} from '@/components/health-data/types';
 
 /**
  * Enable realtime features for a specific table
@@ -9,15 +13,15 @@ import { EnableRealtimeArgs, EnableRealtimeReturns } from '@/components/health-d
  */
 export const enableRealtimeForTable = async (tableName: string): Promise<{ success: boolean; error?: any }> => {
   try {
-    // Use type assertion to bypass TypeScript constraints
-    const { error } = await supabase.rpc(
-      'enable_realtime_for_table',
-      { table_name: tableName } as any
-    );
+    // Cast supabase.rpc to include our custom function type
+    const rpc = supabase.rpc as unknown as ExtendedRPCFunctions;
+    const result = await rpc.enable_realtime_for_table({ 
+      table_name: tableName 
+    });
     
-    if (error) {
-      console.error(`Error enabling realtime for ${tableName}:`, error);
-      return { success: false, error };
+    if (result?.error) {
+      console.error(`Error enabling realtime for ${tableName}:`, result.error);
+      return { success: false, error: result.error };
     }
     
     return { success: true };
