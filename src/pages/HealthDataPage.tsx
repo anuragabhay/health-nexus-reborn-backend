@@ -63,7 +63,7 @@ type Patient = {
 type HealthData = {
   id: string;
   user_id: string;
-  patient_id?: string; // Add this property to fix the TypeScript error
+  patient_id?: string;
   patient_name?: string;
   blood_pressure_systolic: number | null;
   blood_pressure_diastolic: number | null;
