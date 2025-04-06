@@ -37,7 +37,7 @@ export const useHealthData = () => {
     const enableRealtimeChanges = async () => {
       try {
         const { error } = await supabase.rpc<
-          SupabaseRPC['enable_realtime_for_table']['Args'], 
+          SupabaseRPC['enable_realtime_for_table']['Args'],
           SupabaseRPC['enable_realtime_for_table']['Returns']
         >('enable_realtime_for_table', {
           table_name: 'health_data'
