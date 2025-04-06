@@ -46,7 +46,7 @@ export const useHealthData = () => {
       try {
         const { error } = await supabase.rpc('enable_realtime_for_table', {
           table_name: 'health_data'
-        } as EnableRealtimeArgs);
+        });
         
         if (error) console.error('Error enabling realtime:', error);
       } catch (err) {
