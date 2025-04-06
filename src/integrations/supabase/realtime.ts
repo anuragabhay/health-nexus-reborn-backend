@@ -9,10 +9,11 @@ import { EnableRealtimeArgs, EnableRealtimeReturns } from '@/components/health-d
  */
 export const enableRealtimeForTable = async (tableName: string): Promise<{ success: boolean; error?: any }> => {
   try {
-    // Using non-generic version of rpc to avoid type constraints
-    const { error } = await supabase.rpc('enable_realtime_for_table', {
-      table_name: tableName
-    });
+    // Use type assertion to bypass TypeScript constraints
+    const { error } = await supabase.rpc(
+      'enable_realtime_for_table',
+      { table_name: tableName } as any
+    );
     
     if (error) {
       console.error(`Error enabling realtime for ${tableName}:`, error);

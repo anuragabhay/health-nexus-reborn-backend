@@ -80,11 +80,3 @@ export type EnableRealtimeReturns = {
   success: boolean;
   error: any;
 } | null;
-
-// Updated RPC function types with correct structure
-export type SupabaseRPC = {
-  enable_realtime_for_table: {
-    Args: EnableRealtimeArgs;
-    Returns: EnableRealtimeReturns;
-  };
-};
